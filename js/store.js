@@ -1,11 +1,14 @@
 // Хранилище: всё состояние приложения в одном ключе localStorage.
 // Схема: { version, words: [], settings: {}, meta: { lastBackupAt, ... } }
+// Формат слова — см. createWord() в model.js.
+
+import { normalizeWord } from './model.js';
 
 const STORAGE_KEY = 'zubrilka:v1';
 const CORRUPT_KEY = 'zubrilka:corrupt';
 
 /** Текущая версия схемы. Повышаем при изменении формата и добавляем миграцию. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   newPerGame: 10,          // новых слов за игру
@@ -32,7 +35,10 @@ function emptyState() {
  * Пример на будущее:
  *   1: (s) => ({ ...s, words: s.words.map((w) => ({ ...w, newField: null })) }),
  */
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // 1 → 2: слова получают полную модель (переводы/категории массивами, счётчики, streakDay).
+  1: (s) => ({ ...s, words: (Array.isArray(s.words) ? s.words : []).map((w) => normalizeWord(w)) }),
+};
 
 /** Привести любое сохранённое состояние к текущей версии схемы. */
 export function migrate(raw) {
