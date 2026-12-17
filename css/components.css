@@ -319,3 +319,115 @@
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes slide-up { from { opacity: 0; transform: translateY(16px); } }
+
+/* ---------- Поля: варианты ---------- */
+.field--soft { background: var(--soft); border-color: transparent; }
+.field--area { align-items: stretch; padding: 10px 14px; }
+.field textarea { resize: vertical; min-height: 72px; line-height: 1.45; }
+
+/* Подпись, подсказка и ошибка формы */
+.form-row { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.form-hint { font-size: 13px; color: var(--text-muted); }
+/* Ошибка — плашкой: --error текстом на --bg «Леса» не даёт 4.5:1 */
+.form-error {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: var(--r-xs);
+  background: var(--error-bg);
+  color: var(--on-error-bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Стрелка у чипа-меню */
+.chip__caret { font-size: 11px; }
+
+/* Метка (категория в карточке слова) */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--on-tint);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------- Переключатель ---------- */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.switch-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.switch-row__label { font-weight: 700; }
+.switch-row__note { font-size: 13px; color: var(--text-muted); line-height: 1.3; }
+.switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  transition: background var(--dur);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--text-muted);
+  transition: transform var(--dur), background var(--dur);
+}
+[aria-checked="true"] > .switch { background: var(--accent); box-shadow: none; }
+[aria-checked="true"] > .switch::after { transform: translateX(20px); background: var(--on-accent); }
+
+/* ---------- Шторка снизу ---------- */
+.sheet { max-height: min(80dvh, 640px); padding-bottom: var(--sp-4); }
+.sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-right: -10px; }
+.sheet__body { overflow-y: auto; margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); }
+.sheet__foot { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.sheet-list { display: flex; flex-direction: column; }
+.sheet-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-align: left;
+}
+.sheet-option:first-child { border-top: 0; }
+.sheet-option__label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sheet-option__count { font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+.sheet-option__check {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: transparent;
+}
+.sheet-option[aria-checked="true"] .sheet-option__check { background: var(--accent); box-shadow: none; color: var(--on-accent); }

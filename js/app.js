@@ -4,6 +4,7 @@ import { h, icon, mount, toast } from './ui/dom.js';
 
 import * as home from './ui/home.js';
 import * as dictionary from './ui/dictionary.js';
+import * as wordCard from './ui/word.js';
 import * as exportScreen from './ui/export.js';
 import * as settings from './ui/settings.js';
 import * as importScreen from './ui/import.js';
@@ -18,6 +19,7 @@ import * as results from './ui/results.js';
 const ROUTES = {
   '/':           { screen: home,         title: 'Главная',         tab: 'home' },
   '/dict':       { screen: dictionary,   title: 'Словарь',         tab: 'dict' },
+  '/word':       { screen: wordCard,     title: 'Слово',           tab: 'dict' }, // #/word/<id>
   '/export':     { screen: exportScreen, title: 'Выгрузка',        tab: 'export' },
   '/settings':   { screen: settings,     title: 'Настройки',       tab: 'settings' },
   '/import':     { screen: importScreen, title: 'Импорт слов',     tab: 'dict' },
@@ -71,7 +73,11 @@ let cleanup = null;
 
 function render() {
   const { path, params } = parseHash();
-  const route = ROUTES[path];
+  // Маршрут с параметром в пути: '/word/<id>' → ROUTES['/word'], params.id
+  const m = path.match(/^(\/[^/]+)\/(.+)$/);
+  const routePath = ROUTES[path] ? path : (m && ROUTES[m[1]] ? m[1] : path);
+  if (routePath !== path) params.set('id', decodeURIComponent(m[2]));
+  const route = ROUTES[routePath];
   if (!route) {
     navigate('/', { replace: true });
     return;
@@ -88,7 +94,7 @@ function render() {
   if (showTabbar) renderTabbar(route.tab);
 
   screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
-  screenEl.dataset.route = path;
+  screenEl.dataset.route = routePath;
   document.title = path === '/' ? 'Зубрилка' : `${route.title} · Зубрилка`;
 
   const ctx = { params, navigate };

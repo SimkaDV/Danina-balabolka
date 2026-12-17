@@ -213,3 +213,105 @@
   background: var(--bg);
 }
 .import-foot__note { font-size: 13px; color: var(--text-muted); text-align: center; }
+
+/* ---------- Словарь ---------- */
+.dict { gap: 0; }
+/* Шапка с поиском и фильтрами прилипает к верху при прокрутке списка */
+.dict-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--page-x)) 0;
+  padding: var(--sp-2) var(--page-x) var(--sp-1);
+  background: var(--bg);
+}
+/* Фильтры — одной строкой с горизонтальной прокруткой, от края до края */
+.dict-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--page-x));
+  padding: 0 var(--page-x);
+  scrollbar-width: none;
+}
+.dict-filters::-webkit-scrollbar { display: none; }
+.dict-filters .chip { flex: none; padding: 0 12px; }
+.dict-search { min-height: 46px; padding-right: 2px; color: var(--text-muted); }
+.dict-search input::-webkit-search-cancel-button { display: none; }
+.dict-search__clear { width: 40px; height: 40px; color: var(--text-muted); }
+.dict-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.dict-sort {
+  min-height: var(--tap);
+  padding: 0 0 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.dict-list { list-style: none; margin: 0; padding: 0; }
+.dict-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+.dict-row:active { opacity: 0.7; }
+.dict-row__main { flex: 1; min-width: 0; }
+.dict-row__word { font-weight: 700; overflow-wrap: anywhere; }
+.dict-row__tr { font-weight: 400; font-size: var(--fs-sm); color: var(--text-muted); }
+.dict-row__trans { font-size: 15px; overflow-wrap: anywhere; }
+.dict-row__meta {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dict-row__badges { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.dict-more { margin-top: var(--sp-3); }
+.dict-nothing { flex: 0; padding-top: var(--sp-6); }
+
+/* ---------- Карточка слова ---------- */
+.word { gap: var(--sp-4); }
+.word-hero__top { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.word-hero__head { flex: 1; min-width: 0; }
+.word-hero__word { font-size: var(--fs-h1); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.word-hero__tr { margin-top: 2px; color: var(--text-muted); }
+.word-hero__trans { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.word-hero__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.word-hero__lang { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
+.word-hero__example {
+  padding: 10px 12px;
+  border-radius: var(--r-input);
+  background: var(--soft);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.word-hero__cats { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.word-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0;
+}
+.word-stat { min-width: 0; }
+.word-stat dt { font-size: var(--fs-xs); color: var(--text-muted); }
+.word-stat dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.word-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
+.word-form { display: flex; flex-direction: column; gap: var(--sp-4); }

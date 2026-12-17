@@ -150,3 +150,43 @@ export function confirmDialog({ title, text, ok = 'Да', cancel = 'Отмена
     (danger ? cancelBtn : okBtn).focus();
   });
 }
+
+// ---------- Шторка снизу (меню фильтров) ----------
+/**
+ * Открыть шторку снизу. Закрывается по фону, Esc и через возвращённую функцию.
+ * @param {{title: string, body: Node|Node[], footer?: Node|Node[], onClose?: () => void}} opts
+ * @returns {() => void} close
+ */
+export function openSheet({ title, body, footer, onClose }) {
+  const prevFocus = document.activeElement;
+  const titleId = `sheet-title-${Date.now()}`;
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', close);
+    overlay.remove();
+    if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+    if (onClose) onClose();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+
+  const box = h('div', { class: 'modal__box sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' },
+    h('div', { class: 'sheet__head' },
+      h('div', { class: 'modal__title', id: titleId }, title),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть', onClick: close }, icon('close', 22, 2.2)),
+    ),
+    h('div', { class: 'sheet__body' }, body),
+    footer ? h('div', { class: 'sheet__foot' }, footer) : null,
+  );
+  const overlay = h('div', { class: 'modal', onClick: (e) => { if (e.target === overlay) close(); } }, box);
+
+  document.addEventListener('keydown', onKey);
+  // Смена экрана (кнопка «назад», переход по ссылке) закрывает шторку
+  window.addEventListener('hashchange', close);
+  document.body.append(overlay);
+  (box.querySelector('[aria-checked="true"], [aria-pressed="true"]') || box).focus();
+  return close;
+}
