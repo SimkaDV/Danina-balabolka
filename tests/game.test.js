@@ -2,7 +2,7 @@ import { group, test, assert } from './runner.js';
 import { createWord, STATUS, normalizeText } from '../js/model.js';
 import { RESULT, WHICH } from '../js/srs.js';
 import { DIR, buildOptions, shuffle, promptText, answerText } from '../js/game/options.js';
-import { createSession, selectWords, gameSize, DIRECTION } from '../js/game/session.js';
+import { createSession, selectWords, gameSize, DIRECTION, limitNew, WHICH_TODAY } from '../js/game/session.js';
 
 const NOW = new Date(2026, 11, 17, 12, 0);
 
@@ -286,5 +286,43 @@ group('session: подбор слов', () => {
     assert.equal(r.matched, 3);
     assert.equal(r.picked.length, 2);
     assert.ok(r.picked.every((w) => w.lang === 'en' && w.status === STATUS.NEW && w.categories.includes('Еда')));
+  });
+  test('limitNew: не больше N новых, остальные слова не трогаются', () => {
+    const words = [mk('n1', 'a', 'а'), mk('o1', 'b', 'б', '', 'en', { status: STATUS.LEARNING }), mk('n2', 'c', 'в'), mk('n3', 'd', 'г'), mk('o2', 'e', 'д', '', 'en', { status: STATUS.REVIEW })];
+    assert.deepEqual(limitNew(words, 1).map((w) => w.id), ['n1', 'o1', 'o2']);
+    assert.deepEqual(limitNew(words, 0).map((w) => w.id), ['o1', 'o2']);
+    assert.equal(limitNew(words, undefined).length, 5, 'без лимита');
+  });
+  const mixedWords = () => {
+    const out = [];
+    for (let i = 0; i < 30; i += 1) out.push(mk(`n${i}`, `new${i}`, `новое${i}`));
+    for (let i = 0; i < 5; i += 1) out.push(mk(`r${i}`, `rev${i}`, `повт${i}`, '', 'en', { status: STATUS.REVIEW, lastReviewedAt: '2026-12-10T10:00:00.000Z' }));
+    for (let i = 0; i < 4; i += 1) out.push(mk(`l${i}`, `lrn${i}`, `учу${i}`, '', 'en', { status: STATUS.LEARNING, streak: 1, lastCorrectAt: NOW.toISOString(), lastReviewedAt: NOW.toISOString() }));
+    return out;
+  };
+  test('смешанная выборка «Все»: новых не больше newPerGame', () => {
+    const r = selectWords(mixedWords(), { lang: 'en', which: WHICH.ALL, count: 'all', newPerGame: 10 }, NOW, seeded(2));
+    assert.equal(r.matched, 39);
+    assert.equal(r.available, 19);
+    assert.equal(r.picked.filter((w) => w.status === STATUS.NEW).length, 10);
+    assert.equal(r.picked.length, 19);
+  });
+  test('«Новые» — не смешанная выборка: лимит не действует', () => {
+    const r = selectWords(mixedWords(), { lang: 'en', which: WHICH.NEW, count: 'all', newPerGame: 10 }, NOW, seeded(2));
+    assert.equal(r.picked.length, 30);
+  });
+  test('«На сегодня»: всё, что пора повторить, + не больше N новых', () => {
+    const r = selectWords(mixedWords(), { lang: 'en', which: WHICH_TODAY, count: 'all', newPerGame: 3 }, NOW, seeded(5));
+    assert.equal(r.matched, 35, 'учу с верным ответом сегодня — ещё не пора');
+    assert.equal(r.picked.length, 8);
+    assert.equal(r.picked.filter((w) => w.status === STATUS.REVIEW).length, 5);
+  });
+  test('новые в смешанной выборке — случайные, не всегда первые', () => {
+    const firsts = new Set();
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const r = selectWords(mixedWords(), { lang: 'en', which: WHICH.ALL, count: 'all', newPerGame: 1 }, NOW, seeded(seed));
+      firsts.add(r.picked.find((w) => w.status === STATUS.NEW).id);
+    }
+    assert.ok(firsts.size > 1);
   });
 });

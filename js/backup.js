@@ -1,0 +1,330 @@
+// Бэкап .json: создание, разбор файла, «Объединить» / «Заменить всё», напоминание о бэкапе.
+// Логика — чистые функции без DOM (их покрывают тесты). DOM и store трогают только
+// downloadBackup() и applyBackup() внизу файла.
+//
+// Файл бэкапа:
+//   { format: 'zubrilka-backup', version, exportedAt, theme, words: [...], settings: {...} }
+// Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
+//   { format: 'zubrilka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
+
+import { SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update } from './store.js';
+import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from './model.js';
+import { mergeImport } from './importer.js';
+import { THEMES, getTheme, setTheme } from './theme.js';
+import { dayKey, startOfDay } from './srs.js';
+
+export const BACKUP_FORMAT = 'zubrilka-backup';
+export const LIST_FORMAT = 'zubrilka-list';
+export const LIST_VERSION = 1;
+
+/** Варианты частоты напоминания о бэкапе (дни); 0 — не напоминать. */
+export const REMINDER_OPTIONS = Object.freeze([3, 7, 14, 30, 0]);
+/** На сколько дней прячется напоминание после «Позже». */
+export const SNOOZE_DAYS = 1;
+
+/** Имя файла: zubrilka-backup-2026-12-18.json (дата — местная). */
+export function backupFileName(now = new Date()) {
+  return `zubrilka-backup-${dayKey(now)}.json`;
+}
+
+/** Собрать бэкап: все слова с прогрессом, настройки, тема. meta (даты бэкапа, persist) не входит. */
+export function makeBackup(state, theme = null, now = new Date()) {
+  const out = {
+    format: BACKUP_FORMAT,
+    version: state.version ?? SCHEMA_VERSION,
+    exportedAt: new Date(now).toISOString(),
+    words: state.words,
+    settings: state.settings,
+  };
+  if (theme) out.theme = theme;
+  return out;
+}
+
+/** Список для обмена: слова и категории без прогресса. */
+export function makeShareList(words, now = new Date()) {
+  return {
+    format: LIST_FORMAT,
+    version: LIST_VERSION,
+    exportedAt: new Date(now).toISOString(),
+    words: words.map((w) => ({
+      word: w.word,
+      translations: w.translations,
+      transcription: w.transcription || '',
+      categories: w.categories || [],
+      example: w.example || '',
+      lang: w.lang,
+    })),
+  };
+}
+
+const fail = (error) => ({ ok: false, error });
+const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
+const isTheme = (id) => THEMES.some((t) => t.id === id);
+
+/** Слово из файла годится: есть само слово (строка) и хотя бы один перевод. */
+function validWord(w) {
+  if (!isObj(w) || typeof w.word !== 'string' || !cleanText(w.word)) return false;
+  const tr = w.translations ?? w.translation;
+  return splitList(Array.isArray(tr) ? tr : String(tr ?? '')).length > 0;
+}
+
+/**
+ * Разобрать текст файла. Ничего не меняет.
+ * Возвращает:
+ *   { ok: true, kind: 'backup', words, settings, theme, version, exportedAt, skipped }
+ *   { ok: true, kind: 'list', items: [{ lang, items: [...] }], total, skipped }
+ *   { ok: false, error } — понятная ошибка для пользователя
+ * Бэкап старой версии схемы мигрируется (store.migrate); theme — null, если в файле её нет.
+ */
+export function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(String(text ?? '').replace(/^﻿/, ''));
+  } catch {
+    return fail('Файл повреждён или это не .json — данные не изменены');
+  }
+  if (!isObj(data)) return fail('В файле нет слов Зубрилки — данные не изменены');
+
+  if (data.format === LIST_FORMAT) return parseList(data);
+
+  // Бэкап: с меткой формата или «сырое» состояние из localStorage (version + words)
+  const looksLikeState = data.format == null && Number.isInteger(data.version) && Array.isArray(data.words);
+  if (data.format !== BACKUP_FORMAT && !looksLikeState) {
+    return fail('Это не бэкап Зубрилки — данные не изменены');
+  }
+  if (!Array.isArray(data.words)) return fail('В бэкапе нет списка слов — данные не изменены');
+  if (data.version != null && !Number.isInteger(data.version)) return fail('Непонятная версия бэкапа — данные не изменены');
+  if (data.version > SCHEMA_VERSION) {
+    return fail('Бэкап сделан в более новой версии Зубрилки. Обнови страницу и попробуй снова');
+  }
+
+  const good = data.words.filter(validWord);
+  const skipped = data.words.length - good.length;
+  if (data.words.length && !good.length) return fail('В бэкапе нет ни одного целого слова — данные не изменены');
+
+  let migrated;
+  try {
+    migrated = migrate({ version: data.version ?? 1, words: good, settings: isObj(data.settings) ? data.settings : {} });
+  } catch {
+    return fail('Не удалось прочитать бэкап — данные не изменены');
+  }
+  // Каждое слово приводим к модели (даже если версия схемы текущая)
+  const words = dedupe(migrated.words.map((w) => normalizeWord(w)));
+
+  return {
+    ok: true,
+    kind: 'backup',
+    version: data.version ?? 1,
+    exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
+    theme: isTheme(data.theme) ? data.theme : null,
+    words,
+    settings: pickSettings(migrated.settings),
+    skipped,
+  };
+}
+
+/** Повторы одного слова внутри файла склеиваем так же, как при «Объединить». */
+function dedupe(words) {
+  return mergeBackupWords([], words).words;
+}
+
+/** Настройки из файла: только известные поля с разумными значениями; game — как есть. */
+function pickSettings(raw) {
+  const s = isObj(raw) ? raw : {};
+  const out = {};
+  const n = Number(s.newPerGame);
+  if (Number.isFinite(n) && n >= 0) out.newPerGame = Math.floor(n);
+  const d = Number(s.backupReminderDays);
+  if (Number.isFinite(d) && d >= 0) out.backupReminderDays = Math.floor(d);
+  if (isObj(s.game)) out.game = s.game;
+  return out;
+}
+
+function parseList(data) {
+  if (!Array.isArray(data.words)) return fail('В списке нет слов — данные не изменены');
+  const byLang = new Map();
+  let skipped = 0;
+  for (const w of data.words) {
+    if (!validWord(w)) { skipped += 1; continue; }
+    const lang = String(w.lang ?? '').toLowerCase();
+    if (!lang) { skipped += 1; continue; }
+    if (!byLang.has(lang)) byLang.set(lang, []);
+    byLang.get(lang).push({
+      word: cleanText(w.word),
+      translations: splitList(w.translations ?? w.translation ?? ''),
+      transcription: cleanText(w.transcription),
+      categories: splitList(w.categories ?? ''),
+      example: cleanText(w.example),
+    });
+  }
+  const groups = [...byLang].map(([lang, items]) => ({ lang, items }));
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  if (!total) return fail('В списке нет ни одного целого слова — данные не изменены');
+  return { ok: true, kind: 'list', groups, total, skipped };
+}
+
+const time = (iso) => {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  return Number.isNaN(t) ? -Infinity : t;
+};
+
+/**
+ * «Объединить»: новые слова добавляются; для совпадающих (тот же ключ model.wordKey)
+ * берётся вариант с более свежей датой повторения (lastReviewedAt), категории объединяются.
+ * При равных датах остаётся текущее слово. id остаётся текущий.
+ * @returns {{ words, added, updated, kept }}
+ *   updated — у скольких совпавших взят вариант из файла, kept — у скольких остался свой.
+ */
+export function mergeBackupWords(current, incoming) {
+  const words = current.slice();
+  const index = new Map();
+  words.forEach((w, i) => index.set(wordKey(w), i));
+  let added = 0;
+  let updated = 0;
+  let kept = 0;
+  for (const inc of incoming) {
+    const key = wordKey(inc);
+    if (!index.has(key)) {
+      index.set(key, words.length);
+      words.push(inc);
+      added += 1;
+      continue;
+    }
+    const i = index.get(key);
+    const cur = words[i];
+    const fresher = time(inc.lastReviewedAt) > time(cur.lastReviewedAt);
+    const base = fresher ? inc : cur;
+    words[i] = { ...base, id: cur.id, categories: mergeLists(cur.categories, inc.categories) };
+    if (fresher) updated += 1; else kept += 1;
+  }
+  return { words, added, updated, kept };
+}
+
+/**
+ * Новое состояние после загрузки бэкапа. mode: 'merge' | 'replace'.
+ * - replace: слова и настройки из файла (недостающие настройки — по умолчанию); meta остаётся своя.
+ * - merge: слова объединяются (mergeBackupWords), настройки остаются свои.
+ * Возвращает { state, stats }.
+ */
+export function applyBackupToState(state, parsed, mode) {
+  if (mode === 'replace') {
+    return {
+      state: {
+        ...state,
+        version: SCHEMA_VERSION,
+        words: parsed.words.slice(),
+        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+      },
+      stats: { added: parsed.words.length, updated: 0, kept: 0, removed: state.words.length },
+    };
+  }
+  const r = mergeBackupWords(state.words, parsed.words);
+  return {
+    state: { ...state, words: r.words },
+    stats: { added: r.added, updated: r.updated, kept: r.kept, removed: 0 },
+  };
+}
+
+/** Список для обмена: каждая группа языка — через importer.mergeImport (как обычный импорт). */
+export function applyListToWords(words, parsed, now = new Date()) {
+  let out = words;
+  let added = 0;
+  let updated = 0;
+  for (const g of parsed.groups) {
+    const r = mergeImport(out, g.items, { lang: g.lang, now });
+    out = r.words;
+    added += r.added;
+    updated += r.updated;
+  }
+  return { words: out, added, updated };
+}
+
+/** Языки списка для сообщения: «английский, испанский». */
+export function listLangNames(parsed) {
+  return parsed.groups.map((g) => (LANGS[g.lang] || g.lang).toLowerCase()).join(', ');
+}
+
+/** Сколько полных дней прошло с даты (календарные дни, местное время). null — даты нет. */
+export function daysSince(iso, now = new Date()) {
+  if (!iso) return null;
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return null;
+  return Math.round((startOfDay(now).getTime() - startOfDay(t).getTime()) / 86400000);
+}
+
+/**
+ * Показывать ли напоминание о бэкапе.
+ * - Нет слов или частота 0 («не напоминать») — нет.
+ * - Отсчёт — от последнего бэкапа, а если его не было — от самого раннего добавленного слова.
+ * - После «Позже» (meta.backupReminderSnoozedAt) — прячется на SNOOZE_DAYS.
+ * Возвращает { show, days, never } — days: сколько дней без бэкапа, never: бэкапа ещё не было.
+ */
+export function backupReminder(state, now = new Date()) {
+  const every = Number(state.settings?.backupReminderDays ?? DEFAULT_SETTINGS.backupReminderDays);
+  const words = state.words || [];
+  const last = state.meta?.lastBackupAt || null;
+  const never = !last;
+  let from = last;
+  if (!from && words.length) {
+    from = words.reduce((min, w) => (w.addedAt && (!min || w.addedAt < min) ? w.addedAt : min), null);
+  }
+  const days = daysSince(from, now);
+  const snoozed = daysSince(state.meta?.backupReminderSnoozedAt, now);
+  const show = words.length > 0 && every > 0 && days != null && days >= every
+    && !(snoozed != null && snoozed < SNOOZE_DAYS);
+  return { show, days, never };
+}
+
+// ---------- С DOM и store ----------
+
+/** Скачать бэкап (Blob + ссылка) и запомнить дату. Возвращает имя файла. */
+export function downloadBackup(now = new Date()) {
+  const state = getState();
+  const data = makeBackup(state, getTheme(), now);
+  const name = backupFileName(now);
+  downloadJson(data, name);
+  update((s) => {
+    s.meta.lastBackupAt = new Date(now).toISOString();
+    s.meta.backupReminderSnoozedAt = null;
+  });
+  return name;
+}
+
+/** Скачать объект как .json. */
+export function downloadJson(data, name) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Применить разобранный файл к данным. mode: 'merge' | 'replace' (для списка — всегда merge).
+ * Тема из бэкапа восстанавливается в обоих режимах; бэкап без theme тему не меняет.
+ * Возвращает stats: { kind, added, updated, kept, removed, theme }.
+ */
+export function applyBackup(parsed, mode) {
+  if (parsed.kind === 'list') {
+    let stats;
+    update((s) => {
+      const r = applyListToWords(s.words, parsed);
+      s.words = r.words;
+      stats = { kind: 'list', added: r.added, updated: r.updated, kept: 0, removed: 0, theme: null };
+    });
+    return stats;
+  }
+  const { state: next, stats } = applyBackupToState(getState(), parsed, mode);
+  update((s) => {
+    s.version = next.version;
+    s.words = next.words;
+    s.settings = next.settings;
+  });
+  if (parsed.theme) setTheme(parsed.theme);
+  return { kind: 'backup', ...stats, theme: parsed.theme };
+}

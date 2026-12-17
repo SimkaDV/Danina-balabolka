@@ -49,6 +49,24 @@ export function stripAccents(s) {
   return String(s ?? '').replace(/[áéíóúüñ]/g, (c) => 'aeiouun'['áéíóúüñ'.indexOf(c)]);
 }
 
+/**
+ * Какие диакритики пропущены в ответе (строки равны после stripAccents):
+ * 'stress' — только ударения (á é í ó ú), 'letters' — только буквы ñ / ü, 'both' — и то и другое.
+ */
+export function missedMarks(expected, answer) {
+  const e = [...String(expected)];
+  const a = [...String(answer)];
+  let stress = false;
+  let letters = false;
+  e.forEach((c, i) => {
+    if (c === a[i]) return;
+    if (c === 'ñ' || c === 'ü') letters = true;
+    else if ('áéíóú'.includes(c)) stress = true;
+  });
+  if (stress && letters) return 'both';
+  return letters ? 'letters' : 'stress';
+}
+
 /** Расстояние Дамерау — Левенштейна (оптимальное выравнивание строк). */
 export function damerauLevenshtein(a, b) {
   const s = [...a];
@@ -109,7 +127,10 @@ export function checkAnswer(input, word, dir) {
 
   for (const v of variants) if (v.keys.includes(answer)) return hit(CHECK.CORRECT, v);
   if (accents) {
-    for (const v of variants) if (v.keys.some((k) => fold(k) === fold(answer))) return hit(CHECK.ACCENT, v);
+    for (const v of variants) {
+      const k = v.keys.find((x) => fold(x) === fold(answer));
+      if (k) return { ...hit(CHECK.ACCENT, v), marks: missedMarks(k, answer) };
+    }
   }
   for (const v of variants) {
     const ok = v.keys.some((k) => [...k].length >= TYPO_MIN_LENGTH

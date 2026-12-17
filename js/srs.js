@@ -174,3 +174,21 @@ export function filterWords(words, { lang, which = WHICH.ALL, categories } = {},
     return matchesWhich(w, which, now);
   });
 }
+
+/**
+ * Сбросить прогресс слова: снова «Новое», без метки «трудное», счётчики и даты повторения — с нуля.
+ * Само слово, переводы, категории и дата добавления остаются. Возвращает НОВЫЙ объект.
+ */
+export function resetProgress(word) {
+  return {
+    ...word,
+    status: STATUS.NEW,
+    hard: false,
+    lastReviewedAt: null,
+    lastCorrectAt: null,
+    streakDay: null,
+    streak: 0,
+    totalCorrect: 0,
+    totalWrong: 0,
+  };
+}

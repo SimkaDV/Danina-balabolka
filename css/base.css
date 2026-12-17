@@ -31,6 +31,10 @@ button { cursor: pointer; }
 img, svg { display: block; }
 [hidden] { display: none !important; }
 
+/* Текст-подсказка в полях: --text-muted (контраст ≥ 4.5:1 на --surface и --soft в обеих темах),
+   без прозрачности, которую браузеры добавляют по умолчанию */
+::placeholder { color: var(--text-muted); opacity: 1; }
+
 /* Фокус цветом текста — виден на любом фоне обеих тем */
 :focus-visible {
   outline: 2px solid var(--text);

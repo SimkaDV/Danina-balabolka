@@ -9,7 +9,8 @@
 // - Оба режима — одна сессия: «выбор из 4» отвечает через choose(), «ввод» — через submit().
 //   Ввод с опечаткой или без ударений (check.js: typo / accent) для статусов — верный ответ.
 
-import { RESULT, WHICH, applyAnswer, answerEffects, filterWords } from '../srs.js';
+import { RESULT, WHICH, applyAnswer, answerEffects, filterWords, isDue } from '../srs.js';
+import { STATUS } from '../model.js';
 import { DIR, buildOptions, promptText, answerText, shuffle } from './options.js';
 import { checkAnswer, isAccepted } from './check.js';
 
@@ -41,14 +42,50 @@ export function gameSize(available, { count, customCount } = {}) {
 }
 
 /**
+ * «На сегодня» — смешанная выборка для главной: всё, что пора повторить, плюс новые слова.
+ * Не входит в srs.WHICH (в настройке игры и словаре такого фильтра нет), понимается selectWords.
+ */
+export const WHICH_TODAY = 'today';
+
+/** В каких выборках бывают и новые, и старые слова — там новых не больше settings.newPerGame. */
+const MIXED = new Set([WHICH.ALL, WHICH_TODAY]);
+
+/**
+ * Оставить в списке не больше `limit` новых слов (первые по порядку), остальные слова не трогать.
+ * limit не число или < 0 — без ограничения.
+ */
+export function limitNew(words, limit) {
+  const n = Number(limit);
+  if (limit == null || limit === '' || !Number.isFinite(n) || n < 0) return words.slice();
+  let left = Math.floor(n);
+  return words.filter((w) => {
+    if (w.status !== STATUS.NEW) return true;
+    if (left <= 0) return false;
+    left -= 1;
+    return true;
+  });
+}
+
+/** Слова под фильтр: srs.filterWords или «на сегодня» (пора повторить + новые). */
+function matchWords(words, { lang, which, categories }, now) {
+  if (which !== WHICH_TODAY) return filterWords(words, { lang, which, categories }, now);
+  return filterWords(words, { lang, categories }, now)
+    .filter((w) => w.status === STATUS.NEW || isDue(w, now));
+}
+
+/**
  * Подобрать слова для игры по настройкам: фильтр — srs.filterWords, порядок — случайный.
- * Возвращает { matched, picked }: сколько подходит и какие слова пойдут в игру.
+ * В смешанной выборке (which «все» или «на сегодня») новых не больше settings.newPerGame:
+ * новые выбираются случайно, остальные слова — все подходящие.
+ * Возвращает { matched, available, picked }: сколько подходит под фильтр, сколько можно взять
+ * с учётом лимита новых и какие слова пойдут в игру.
  */
 export function selectWords(words, settings, now = new Date(), rng = Math.random) {
-  const { lang, which, categories } = settings;
-  const matched = filterWords(words, { lang, which, categories }, now);
-  const picked = shuffle(matched, rng).slice(0, gameSize(matched.length, settings));
-  return { matched: matched.length, picked };
+  const matched = matchWords(words, settings, now);
+  const mixed = shuffle(matched, rng);
+  const pool = MIXED.has(settings.which) ? limitNew(mixed, settings.newPerGame) : mixed;
+  const picked = pool.slice(0, gameSize(pool.length, settings));
+  return { matched: matched.length, available: pool.length, picked };
 }
 
 /**

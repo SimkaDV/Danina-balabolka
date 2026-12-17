@@ -88,7 +88,9 @@ function render() {
   }
   cleanup = null;
 
-  const showTabbar = route.tabbar !== false;
+  // Карточка слова, открытая из итогов игры (#/word/<id>?from=results), — тоже без меню
+  const fromResults = routePath === '/word' && params.get('from') === 'results';
+  const showTabbar = route.tabbar !== false && !fromResults;
   document.body.classList.toggle('no-tabbar', !showTabbar);
   tabbarEl.hidden = !showTabbar;
   if (showTabbar) renderTabbar(route.tab);

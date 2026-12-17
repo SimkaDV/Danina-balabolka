@@ -1,5 +1,20 @@
-import { h, icon, toast, confirmDialog } from './dom.js';
+// Настройки (#/settings): данные и бэкап, загрузка файла, учёба, оформление, сброс и удаление.
+import { getState, update, storageEstimate } from '../store.js';
+import { LANGS } from '../model.js';
+import { resetProgress } from '../srs.js';
+import { listLangs, listCategories, splitForRemoval, plural, relativeDay, formatDate } from '../dict.js';
+import { decodeBytes } from '../importer.js';
+import {
+  REMINDER_OPTIONS, parseBackup, applyBackup, downloadBackup, listLangNames,
+} from '../backup.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
+import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
+import { installHint } from './install.js';
+
+export const screenClass = 'screen--settings';
+
+const NEW_PER_GAME = [5, 10, 15, 20, 30, 50];
+const words3 = (n) => `${n} ${plural(n, ['слово', 'слова', 'слов'])}`;
 
 /** Мини-экран темы: фон, плашка, карточка, кнопка и меню — в цветах этой темы. */
 function themePreview(themeId) {
@@ -70,25 +85,331 @@ function appearanceSection() {
   );
 }
 
-export function render() {
-  return h('div', { class: 'screen__body' },
-    h('div', { class: 'page-head' }, h('h1', null, 'Настройки')),
-    appearanceSection(),
-    h('div', { class: 'empty' },
-      h('div', { class: 'empty__icon' }, icon('sliders', 28)),
-      h('div', { class: 'empty__title' }, 'Скоро здесь'),
-      h('p', null, 'Бэкап, хранилище, сброс прогресса и удаление слов.'),
-      h('div', { class: 'chips', style: { justifyContent: 'center' } },
-        h('button', { class: 'btn btn--outline btn--sm', type: 'button', onClick: () => toast('Это тост') }, 'Тост'),
-        h('button', {
+/** Строка списка настроек: подпись слева, значение справа. */
+function infoRow(label, value, valueClass) {
+  return h('div', { class: 'set-row' },
+    h('span', { class: 'set-row__label' }, label),
+    h('span', { class: ['set-row__value', valueClass] }, value),
+  );
+}
+
+function formatBytes(n) {
+  if (n == null) return '—';
+  if (n < 1024) return `${n} Б`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0).replace('.', ',')} КБ`;
+  if (n < 1024 ** 3) return `${Math.round(n / 1024 / 1024)} МБ`;
+  return `${(n / 1024 ** 3).toFixed(1).replace('.', ',')} ГБ`;
+}
+
+// ---------- Данные ----------
+function dataSection(redraw) {
+  const st = getState();
+  const last = st.meta.lastBackupAt;
+  const ageDays = last ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last).setHours(0, 0, 0, 0)) / 86400000) : null;
+  const every = st.settings.backupReminderDays;
+  const stale = !last ? st.words.length > 0 : every > 0 && ageDays >= every;
+
+  const storageValue = h('span', { class: 'set-row__value' }, 'проверяю…');
+  const usedValue = h('span', { class: 'set-row__value' }, '…');
+  const persistBox = h('div', { class: 'set-note', hidden: true });
+
+  storageEstimate().then(({ bytes, quota, persisted }) => {
+    if (persisted === true) {
+      storageValue.textContent = 'постоянное ✓';
+    } else {
+      storageValue.textContent = persisted === false ? 'может очиститься' : 'неизвестно';
+      storageValue.classList.add('set-row__value--warn');
+      persistBox.hidden = false;
+      persistBox.replaceChildren(
+        h('p', null, persisted === false
+          ? 'Браузер не разрешил постоянное хранение: при нехватке места он может удалить слова. Делай бэкапы или добавь Зубрилку на главный экран.'
+          : 'Браузер не сообщает, защищены ли данные. Делай бэкапы почаще.'),
+        navigator.storage?.persist ? h('button', {
           class: 'btn btn--outline btn--sm',
           type: 'button',
           onClick: async () => {
-            const ok = await confirmDialog({ title: 'Проверка окна', text: 'Так будет выглядеть подтверждение.', ok: 'Понятно' });
-            toast(ok ? 'Подтверждено' : 'Отменено');
+            let ok = false;
+            try { ok = await navigator.storage.persist(); } catch { /* нет поддержки */ }
+            update((s) => { s.meta.persisted = ok; });
+            toast(ok ? 'Хранилище теперь постоянное' : 'Браузер снова отказал. Помогает установка на главный экран', { type: ok ? 'success' : 'info', duration: 4000 });
+            redraw();
           },
-        }, 'Окно'),
-      ),
+        }, 'Попросить ещё раз') : null,
+      );
+    }
+    usedValue.textContent = quota ? `${formatBytes(bytes)} из ${formatBytes(quota)}` : formatBytes(bytes);
+  });
+
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'data-label' },
+    h('h2', { class: 'settings-group__label', id: 'data-label' }, 'Данные'),
+    h('div', { class: 'set-list' },
+      infoRow('Последний бэкап', last ? relativeDay(last) : 'не было', stale ? 'set-row__value--warn' : null),
+      h('div', { class: 'set-row' }, h('span', { class: 'set-row__label' }, 'Хранилище'), storageValue),
+      h('div', { class: 'set-row' }, h('span', { class: 'set-row__label' }, 'Занято'), usedValue),
+      infoRow('Слов в словаре', String(st.words.length)),
+    ),
+    persistBox,
+    h('button', {
+      class: 'btn btn--primary btn--block',
+      type: 'button',
+      disabled: !st.words.length,
+      onClick: () => {
+        const name = downloadBackup();
+        toast(`Бэкап сохранён: ${name}`, { type: 'success' });
+        redraw();
+      },
+    }, icon('download', 20, 2.2), 'Сделать бэкап'),
+    !st.words.length ? h('p', { class: 'set-hint' }, 'Бэкап появится, когда в словаре будут слова.') : null,
+  );
+}
+
+// ---------- Загрузка файла ----------
+const MODE_HINT = {
+  merge: 'Объединить: новые слова добавятся, у совпадающих останется более свежий прогресс, категории сложатся.',
+  replace: 'Заменить всё: словарь и настройки станут как в файле. Текущие слова пропадут.',
+};
+
+function loadSection(redraw) {
+  let mode = 'merge';
+  const errorBox = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const hint = h('p', { class: 'set-hint' }, MODE_HINT[mode]);
+
+  const segBtns = [['merge', 'Объединить'], ['replace', 'Заменить всё']].map(([id, label]) => h('button', {
+    type: 'button',
+    'aria-pressed': String(id === mode),
+    onClick: () => {
+      mode = id;
+      segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      hint.textContent = MODE_HINT[mode];
+    },
+    dataset: { mode: id },
+  }, label));
+
+  const input = h('input', {
+    type: 'file',
+    accept: '.json,application/json',
+    class: 'visually-hidden',
+    id: 'backup-file',
+    onChange: async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      errorBox.hidden = true;
+      let parsed;
+      try {
+        parsed = parseBackup(decodeBytes(await file.arrayBuffer()));
+      } catch {
+        parsed = { ok: false, error: 'Не удалось прочитать файл — данные не изменены' };
+      }
+      if (!parsed.ok) {
+        errorBox.textContent = parsed.error;
+        errorBox.hidden = false;
+        toast(parsed.error, { type: 'error', duration: 4000 });
+        return;
+      }
+      await applyParsed(parsed, file.name);
+    },
+  });
+
+  async function applyParsed(parsed, fileName) {
+    const st = getState();
+    const skipped = parsed.skipped ? ` Пропущено битых записей: ${parsed.skipped}.` : '';
+    if (parsed.kind === 'list') {
+      const ok = await confirmDialog({
+        title: 'Добавить слова из списка?',
+        text: `В файле «${fileName}» — список для обмена: ${words3(parsed.total)} (${listLangNames(parsed)}) без прогресса. Он всегда добавляется к словарю, как импорт: новые слова появятся, у совпадающих обновится перевод.${skipped}`,
+        ok: 'Добавить',
+      });
+      if (!ok) return;
+      const r = applyBackup(parsed, 'merge');
+      toast(`Добавлено ${r.added}, обновлено ${r.updated}`, { type: 'success' });
+      redraw();
+      return;
+    }
+
+    const when = parsed.exportedAt ? ` от ${formatDate(parsed.exportedAt)}` : '';
+    const themeNote = parsed.theme ? ` Оформление станет «${THEMES.find((t) => t.id === parsed.theme).name}».` : '';
+    if (mode === 'replace') {
+      const ok = await confirmDialog({
+        title: 'Заменить всё?',
+        text: `Сейчас в словаре ${words3(st.words.length)} — они удалятся. Вместо них будет ${words3(parsed.words.length)} из бэкапа${when}.${themeNote}${skipped} Отменить это нельзя.`,
+        ok: 'Заменить всё',
+        danger: true,
+      });
+      if (!ok) return;
+    } else {
+      const ok = await confirmDialog({
+        title: 'Объединить с бэкапом?',
+        text: `В бэкапе${when} ${words3(parsed.words.length)}. Новые добавятся, у совпадающих останется более свежий прогресс.${themeNote}${skipped}`,
+        ok: 'Объединить',
+      });
+      if (!ok) return;
+    }
+    const r = applyBackup(parsed, mode);
+    toast(mode === 'replace'
+      ? `Готово: в словаре ${words3(getState().words.length)}`
+      : `Добавлено ${r.added}, обновлено ${r.updated}, без изменений ${r.kept}`, { type: 'success', duration: 3500 });
+    redraw();
+  }
+
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'load-label' },
+    h('h2', { class: 'settings-group__label', id: 'load-label' }, 'Загрузить файл'),
+    h('div', { class: 'set-card' },
+      h('p', { class: 'set-card__text' }, 'Бэкап .json или список слов от одногруппника'),
+      input,
+      h('label', { class: 'file-btn', for: 'backup-file' }, icon('upload', 20, 2.2), 'Выбрать файл .json'),
+      h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Как загрузить бэкап' }, segBtns),
+      hint,
+      errorBox,
     ),
   );
+}
+
+// ---------- Учёба ----------
+function selectRow(id, label, value, options, onChange) {
+  return h('label', { class: 'set-row set-row--select', for: id },
+    h('span', { class: 'set-row__label' }, label),
+    h('span', { class: 'set-select' },
+      h('select', { id, onChange: (e) => onChange(Number(e.target.value)) },
+        options.map(([v, text]) => h('option', { value: String(v), selected: v === value }, text))),
+      h('span', { class: 'set-select__caret', 'aria-hidden': 'true' }, '▾'),
+    ),
+  );
+}
+
+function studySection() {
+  const st = getState();
+  const npg = st.settings.newPerGame;
+  const npgOptions = NEW_PER_GAME.includes(npg) ? NEW_PER_GAME : [...NEW_PER_GAME, npg].sort((a, b) => a - b);
+  const rem = st.settings.backupReminderDays;
+  const remOptions = REMINDER_OPTIONS.includes(rem) ? REMINDER_OPTIONS : [...REMINDER_OPTIONS, rem];
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'study-label' },
+    h('h2', { class: 'settings-group__label', id: 'study-label' }, 'Учёба'),
+    h('div', { class: 'set-list' },
+      selectRow('set-new', 'Новых слов за игру', npg, npgOptions.map((n) => [n, String(n)]),
+        (v) => { update((s) => { s.settings.newPerGame = v; }); toast(`Новых за игру: не больше ${v}`); }),
+      selectRow('set-reminder', 'Напоминать о бэкапе', rem,
+        remOptions.map((d) => [d, d ? `раз в ${d} ${plural(d, ['день', 'дня', 'дней'])}` : 'никогда']),
+        (v) => { update((s) => { s.settings.backupReminderDays = v; }); }),
+    ),
+    h('p', { class: 'set-hint' }, 'Новые слова добавляются к повторению на главной и в играх «Все слова».'),
+  );
+}
+
+// ---------- Сброс и удаление ----------
+function resetSection(redraw) {
+  const st = getState();
+  const has = st.words.length > 0;
+
+  const resetBtn = h('button', {
+    class: 'btn btn--danger btn--block',
+    type: 'button',
+    disabled: !has,
+    onClick: async () => {
+      const ok = await confirmDialog({
+        title: 'Сбросить прогресс?',
+        text: `Все ${words3(getState().words.length)} снова станут «Новыми»: серии, счётчики и метки «трудное» обнулятся. Слова, переводы и категории останутся. Отменить нельзя — можно сначала сделать бэкап.`,
+        ok: 'Сбросить прогресс',
+        danger: true,
+      });
+      if (!ok) return;
+      update((s) => { s.words = s.words.map(resetProgress); });
+      toast('Прогресс сброшен', { type: 'success' });
+      redraw();
+    },
+  }, 'Сбросить прогресс, слова оставить');
+
+  const deleteBtn = h('button', {
+    class: 'btn btn--danger btn--block',
+    type: 'button',
+    disabled: !has,
+    onClick: () => openDeleteSheet(redraw),
+  }, 'Удалить слова…');
+
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'reset-label' },
+    h('h2', { class: 'settings-group__label', id: 'reset-label' }, 'Сброс'),
+    resetBtn,
+    deleteBtn,
+  );
+}
+
+function openDeleteSheet(redraw) {
+  const words = getState().words;
+  const sel = { lang: '', category: '' };
+  const body = h('div', { class: 'delete-sheet' });
+  const okBtn = h('button', { class: 'btn btn--danger', type: 'button' });
+  const cancel = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Отмена');
+
+  const chip = (label, pressed, onClick) => h('button', {
+    class: 'chip', type: 'button', 'aria-pressed': String(pressed), onClick,
+  }, label);
+
+  function draw() {
+    const langs = listLangs(words);
+    const cats = listCategories(words, sel.lang);
+    if (sel.category && !cats.some((c) => c.name === sel.category)) sel.category = '';
+    const n = splitForRemoval(words, sel).removed.length;
+    body.replaceChildren(
+      h('div', { class: 'setup-group' },
+        h('div', { class: 'setup-group__label' }, 'Язык'),
+        h('div', { class: 'chips', role: 'group', 'aria-label': 'Язык' },
+          chip('Все языки', !sel.lang, () => { sel.lang = ''; draw(); }),
+          langs.map(({ code, count }) => chip(`${LANGS[code] || code} · ${count}`, sel.lang === code, () => { sel.lang = code; draw(); })),
+        ),
+      ),
+      cats.length ? h('div', { class: 'setup-group' },
+        h('div', { class: 'setup-group__label' }, 'Категория'),
+        h('div', { class: 'chips', role: 'group', 'aria-label': 'Категория' },
+          chip('Все категории', !sel.category, () => { sel.category = ''; draw(); }),
+          cats.map(({ name, count }) => chip(`${name} · ${count}`, sel.category === name, () => { sel.category = name; draw(); })),
+        ),
+      ) : null,
+    );
+    okBtn.textContent = n === words.length ? `Удалить все (${n})` : `Удалить (${n})`;
+    okBtn.setAttribute('aria-label', `Удалить ${words3(n)}`);
+    okBtn.disabled = !n;
+  }
+
+  const close = openSheet({ title: 'Удалить слова', body, footer: [cancel, okBtn] });
+  cancel.addEventListener('click', close);
+  okBtn.addEventListener('click', async () => {
+    const { keep, removed } = splitForRemoval(getState().words, sel);
+    if (!removed.length) return;
+    const what = [sel.lang && (LANGS[sel.lang] || sel.lang).toLowerCase(), sel.category && `категория «${sel.category}»`].filter(Boolean).join(', ');
+    close();
+    const ok = await confirmDialog({
+      title: keep.length ? `Удалить ${words3(removed.length)}?` : 'Удалить все слова?',
+      text: `${what ? `Отбор: ${what}. ` : ''}Слова удалятся вместе с прогрессом. Отменить нельзя — можно сначала сделать бэкап.`,
+      ok: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
+    update((s) => {
+      const ids = new Set(removed.map((w) => w.id));
+      s.words = s.words.filter((w) => !ids.has(w.id));
+    });
+    toast(`Удалено: ${words3(removed.length)}`, { type: 'success' });
+    redraw();
+  });
+  draw();
+}
+
+export function render() {
+  const root = h('div', { class: 'screen__body settings' });
+  function draw() {
+    const y = window.scrollY;
+    const hint = installHint({ dismissible: false });
+    mount(root, 
+      h('div', { class: 'page-head' }, h('h1', null, 'Настройки')),
+      dataSection(draw),
+      loadSection(draw),
+      studySection(),
+      appearanceSection(),
+      hint,
+      resetSection(draw),
+    );
+    window.scrollTo(0, y);
+  }
+  draw();
+  return root;
 }

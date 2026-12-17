@@ -96,9 +96,17 @@ function sheetOption(label, count, checked, onClick, role = 'menuitemradio') {
   );
 }
 
-export function render() {
+export function render({ params } = {}) {
   const words = getState().words;
   if (!words.length) return emptyDictionary();
+
+  // Переход с главной: #/dict?which=learned&lang=en — открыть словарь с этим фильтром
+  const which = params?.get('which');
+  if (which && Object.values(WHICH).includes(which)) {
+    Object.assign(view, { query: '', which, categories: [], lang: params.get('lang') || '' });
+    view.restore = false;
+    history.replaceState(null, '', '#/dict');
+  }
 
   const now = new Date();
   const langs = listLangs(words);

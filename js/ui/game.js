@@ -318,7 +318,8 @@ export function render({ navigate }) {
         h('div', { class: 'game-ok__body' },
           h('span', { class: 'game-ok__title' }, icon('check', 22, 2.6), 'Засчитано'),
           h('span', { class: 'game-ok__hint' },
-            kind === CHECK.TYPO ? 'с опечаткой: ' : 'правильно с ударением: ',
+            kind === CHECK.TYPO ? 'с опечаткой: '
+              : answered.check.marks === 'stress' ? 'правильно с ударением: ' : 'правильно пишется: ',
             h('b', { lang }, answered.check.matched || card.answer)),
         ),
         h('button', { class: 'btn btn--primary btn--sm', type: 'button', 'data-next': '', onClick: next }, 'Дальше'),

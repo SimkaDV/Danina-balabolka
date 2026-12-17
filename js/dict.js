@@ -163,3 +163,17 @@ export function applyEdit(words, id, fields) {
     },
   };
 }
+
+/**
+ * Какие слова удалить: { lang, category } — пусто значит «любой».
+ * Без обоих условий — все слова. Возвращает { keep, removed } (исходный массив не меняется).
+ */
+export function splitForRemoval(words, { lang = '', category = '' } = {}) {
+  const keep = [];
+  const removed = [];
+  for (const w of words) {
+    const hit = (!lang || w.lang === lang) && (!category || (w.categories || []).includes(category));
+    (hit ? removed : keep).push(w);
+  }
+  return { keep, removed };
+}

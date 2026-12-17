@@ -103,6 +103,13 @@ group('check: испанский без ударений', () => {
     assert.equal(res('CANCIÓN', cancion, DIR.FROM_RU), CHECK.CORRECT);
     assert.equal(res('que tal', hello, DIR.FROM_RU), CHECK.ACCENT);
   });
+  test('marks: что пропущено — ударение, буква ñ/ü или и то и другое', () => {
+    assert.equal(checkAnswer('cancion', cancion, DIR.FROM_RU).marks, 'stress');
+    assert.equal(checkAnswer('nino', nino, DIR.FROM_RU).marks, 'letters');
+    assert.equal(checkAnswer('pinguino', mk('pingüino', 'пингвин', 'es'), DIR.FROM_RU).marks, 'letters');
+    assert.equal(checkAnswer('cancion', mk('cañción', 'тест', 'es'), DIR.FROM_RU).marks, 'both');
+    assert.equal(checkAnswer('cáncion', cancion, DIR.FROM_RU).marks, 'stress');
+  });
   test('ударение не там — тоже accent (засчитано)', () => {
     assert.equal(res('cáncion', cancion, DIR.FROM_RU), CHECK.ACCENT);
   });

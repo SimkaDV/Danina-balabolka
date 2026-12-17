@@ -70,6 +70,10 @@ const ICONS = {
   play: '<path d="M8 5v14l11-7z"/>',
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
   check: '<path d="M5 12l5 5 9-10"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 9v6M9 12h6"/>',
+  share: '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  menu: '<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
   wrench: '<path d="M14 6a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3l8-8a4 4 0 0 0-2-2z"/>',
 };
 

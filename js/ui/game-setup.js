@@ -5,7 +5,7 @@ import { LANGS } from '../model.js';
 import { WHICH, WHICH_LABELS, filterWords } from '../srs.js';
 import { listLangs, listCategories, plural } from '../dict.js';
 import {
-  MODE, DIRECTION, DEFAULT_GAME_SETTINGS, gameSize, selectWords,
+  MODE, DIRECTION, DEFAULT_GAME_SETTINGS, selectWords,
 } from '../game/session.js';
 import { startGame } from '../game/current.js';
 import { h, icon } from './dom.js';
@@ -94,8 +94,11 @@ export function render({ navigate }) {
   function draw(focusKey) {
     const now = new Date();
     const base = { lang: s.lang, categories: s.categories };
-    const matched = filterWords(words, { ...base, which: s.which }, now).length;
-    const inGame = gameSize(matched, s);
+    const newPerGame = getState().settings.newPerGame;
+    const sel = selectWords(words, { ...s, newPerGame }, now);
+    const matched = sel.matched;
+    const inGame = sel.picked.length;
+    const limited = sel.available < matched;
 
     const mode = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Режим' },
       MODES.map(([id, label, title]) => pressBtn('', `mode-${id}`, s.mode === id, label,
@@ -170,6 +173,7 @@ export function render({ navigate }) {
 
     const summary = matched
       ? `Подходит ${matched} ${plural(matched, ['слово', 'слова', 'слов'])}, в игре будет ${inGame}`
+        + (limited ? ` (новых не больше ${newPerGame} — см. Настройки)` : '')
       : 'Под эти настройки слов нет — выбери другие';
 
     root.replaceChildren(
@@ -195,9 +199,10 @@ export function render({ navigate }) {
   }
 
   function start() {
-    const { picked } = selectWords(getState().words, s, new Date());
+    const settings = { ...s, categories: [...s.categories], newPerGame: getState().settings.newPerGame };
+    const { picked } = selectWords(getState().words, settings, new Date());
     if (!picked.length) return;
-    startGame({ words: picked, mode: s.mode, direction: s.direction, settings: { ...s, categories: [...s.categories] } });
+    startGame({ words: picked, mode: s.mode, direction: s.direction, settings });
     navigate('/game');
   }
 

@@ -11,10 +11,219 @@
 .home__date { font-size: var(--fs-sm); color: var(--text-muted); }
 .home__title { font-size: var(--fs-display); font-weight: 800; line-height: 1.1; margin-top: var(--sp-1); }
 
+/* Карточка «Пора повторить» / приветствие — на --accent, текст --on-accent */
+.home-hero { gap: 14px; }
+.home-hero__nums { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3); }
+.home-hero__label { font-size: var(--fs-sm); font-weight: 500; }
+.home-hero__big { font-size: 56px; font-weight: 800; line-height: 1; }
+.home-hero__new { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+/* «+10 новых» — плашкой --highlight (в «Классике» --highlight = --accent, поэтому не цветом текста) */
+.home-hero__badge { font-size: 24px; font-weight: 800; padding: 4px 12px; border-radius: var(--r-input); line-height: 1.15; }
+[data-theme="classic"] .home-hero__badge { box-shadow: 0 0 0 2px var(--on-accent); }
+.home-hero__title { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.home-hero__text { font-size: 15px; line-height: 1.45; }
+.home-hero__link {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-hero :focus-visible { outline-color: var(--on-accent); }
+.home-langs { align-self: stretch; }
+
+.home-section { display: flex; flex-direction: column; gap: 10px; }
+.home-section__title { font-size: var(--fs-h2); font-weight: 700; }
+
+/* Быстрый старт: плитки 2×2 */
+.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 72px;
+  padding: 14px;
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--soft);
+  color: var(--text);
+  text-align: left;
+  transition: transform var(--dur);
+}
+.quick:active { transform: scale(0.98); }
+.quick:disabled { opacity: 0.55; }
+.quick__title { font-weight: 700; font-size: var(--fs-md); }
+.quick__sub { font-size: 13px; color: var(--text-muted); }
+.quick--hard { background: var(--status-hard-bg); border-color: transparent; }
+.quick--hard .quick__sub { color: var(--status-hard-text); }
+
+/* Счётчики по статусам */
+.status-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.status-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 2px;
+  border-radius: var(--r-input);
+  text-decoration: none;
+  text-transform: none;
+}
+.status-tile__num { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.status-tile__label { font-size: 11px; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+
+/* Прогресс по языкам */
+.lang-progress { display: flex; flex-direction: column; gap: 6px; }
+.lang-progress__row { display: flex; justify-content: space-between; gap: var(--sp-3); font-size: 15px; }
+.lang-progress__name { font-weight: 600; }
+.lang-progress__count { color: var(--text-muted); }
+
+/* Напоминание о бэкапе */
+.notice {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+}
+.notice__icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--status-repeat-bg);
+  color: var(--status-repeat-text);
+}
+.notice__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.notice__title { font-size: var(--fs-md); font-weight: 700; }
+.notice__text { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.4; }
+.notice__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 4px; }
+
+/* Подсказка «Добавь на главный экран» */
+.hint {
+  position: relative;
+  display: flex;
+  gap: var(--sp-3);
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.hint__icon { flex: none; padding-top: 2px; }
+.hint__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-right: 28px; }
+.hint__title { font-size: 15px; font-weight: 700; }
+.hint__text { font-size: var(--fs-sm); line-height: 1.4; }
+.hint__steps { margin: 0; padding-left: 20px; font-size: var(--fs-sm); line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
+.hint__steps svg { display: inline-block; vertical-align: -3px; }
+.hint__action { align-self: flex-start; margin-top: 4px; }
+.hint__close { position: absolute; top: 4px; right: 4px; color: var(--on-tint); }
+.settings .hint__body { padding-right: 0; }
+
 
 /* ---------- Настройки ---------- */
 .settings-group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .settings-group__label { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+
+/* Список «подпись — значение» */
+.set-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 14px;
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--soft);
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 52px;
+  font-size: 15px;
+}
+.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-row__label { min-width: 0; }
+.set-row__value { flex: none; font-weight: 700; text-align: right; }
+/* Предупреждение — плашкой статуса «Повторить» (контраст в обеих темах) */
+.set-row__value--warn {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--status-repeat-bg);
+  color: var(--status-repeat-text);
+}
+.set-row--select { cursor: pointer; }
+.set-select { position: relative; display: inline-flex; align-items: center; }
+.set-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: var(--tap);
+  padding: 0 22px 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+}
+.set-select__caret { position: absolute; right: 4px; pointer-events: none; font-size: 12px; }
+.set-hint { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
+.set-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: var(--status-repeat-bg);
+  color: var(--status-repeat-text);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.set-note[hidden] { display: none; }
+.set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--soft);
+}
+.set-card__text { font-size: var(--fs-sm); color: var(--text-muted); }
+.set-card .segmented { background: var(--surface); }
+.set-card .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.set-card .form-error[hidden] { display: none; }
+.file-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+.visually-hidden:focus-visible + .file-btn { outline: 2px solid var(--text); outline-offset: 2px; }
+.delete-sheet { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-2) 0; }
+.delete-sheet .chip:not([aria-pressed="true"]) { background: var(--soft); }
 
 /* Выбор темы: две карточки-превью */
 .theme-picker {
@@ -603,3 +812,5 @@ a.results-row:focus-visible { outline: 2px solid var(--text); outline-offset: 2p
 .results-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: var(--sp-2); }
 .results-actions__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .results-actions__row .btn { padding: 0 var(--sp-3); }
+/* Кнопки сброса — в одну строку на 375px */
+.settings .btn--danger { font-size: var(--fs-md); padding: 0 var(--sp-4); }
