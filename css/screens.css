@@ -11,16 +11,6 @@
 .home__date { font-size: var(--fs-sm); color: var(--text-muted); }
 .home__title { font-size: var(--fs-display); font-weight: 800; line-height: 1.1; margin-top: var(--sp-1); }
 
-/* Игра: шапка с крестиком и прогрессом */
-.screen--game { padding-top: calc(var(--sp-4) + var(--safe-top)); padding-left: var(--sp-2); }
-.game-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-right: var(--sp-2);
-}
-.game-head .progress { flex: 1; height: 10px; }
-.game-head__count { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
 
 /* ---------- Настройки ---------- */
 .settings-group { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -315,3 +305,220 @@
 .word-stat dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .word-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
 .word-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+/* ---------- Настройка игры ---------- */
+.setup { gap: var(--sp-4); }
+.setup__groups { display: flex; flex-direction: column; gap: var(--sp-5); }
+.setup-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.setup-group__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 24px; }
+.setup-group__label { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.setup-cats { display: flex; flex-direction: column; gap: var(--sp-2); }
+.setup-hint { font-size: 13px; color: var(--text-muted); }
+.setup-count { display: flex; flex-direction: column; gap: var(--sp-3); }
+.setup-custom { display: flex; flex-direction: column; gap: 6px; }
+.setup-custom__field { max-width: 200px; }
+.setup-custom__field input { -moz-appearance: textfield; appearance: textfield; }
+.setup-custom__field input::-webkit-inner-spin-button,
+.setup-custom__field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.segmented--lg button { min-height: var(--tap); font-size: 15px; }
+.segmented--lg button[aria-pressed="true"] { font-weight: 700; }
+/* «Ввод слова» пока недоступен: цвет --text-muted, без прозрачности — контраст сохраняется */
+.segmented .segmented__soon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: default; }
+.segmented__note {
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.chip__count { font-weight: 500; }
+.chip__count::before { content: "·"; margin-right: 6px; }
+.chip--check { border-radius: var(--r-sm); }
+.chip--check svg { margin-left: -4px; }
+
+/* Кнопка-ссылка цветом текста: --accent на --bg «Леса» не даёт 4.5:1 */
+.link-btn {
+  min-height: var(--tap);
+  margin: calc(-1 * var(--sp-3)) 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+/* Низ с «Начать» прилипает над нижним меню */
+.setup-foot {
+  position: sticky;
+  /* −2px: высота меню может быть на пиксель меньше токена — без щели, в которую видно список */
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) - 2px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: auto calc(-1 * var(--page-x)) calc(-1 * var(--sp-6));
+  padding: var(--sp-3) var(--page-x);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.setup-foot__note { font-size: var(--fs-sm); color: var(--text-muted); text-align: center; }
+
+/* ---------- Игра ---------- */
+.screen--game { padding: calc(var(--sp-4) + var(--safe-top)) 0 0; min-height: 100dvh; }
+.game { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.game-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--sp-4) 0 var(--sp-2);
+}
+.game-head .progress { flex: 1; height: 10px; }
+.game-head__count { min-width: 3ch; font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.game-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--page-x) 0;
+}
+.game-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--tap); }
+.game-meta__cat { font-size: 13px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.game-meta__dir {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.game-meta__dir:disabled { cursor: default; }
+
+.game-prompt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 140px;
+  text-align: center;
+}
+.game-prompt__task { font-size: var(--fs-sm); color: var(--text-muted); }
+.game-prompt__text { font-size: 40px; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.game-prompt__text:lang(ru) { font-size: 30px; }
+.game-prompt__sub { display: flex; align-items: center; gap: 6px; min-height: var(--tap); }
+.game-prompt__tr { font-size: 18px; color: var(--text-muted); }
+
+.game-options { display: flex; flex-direction: column; gap: 10px; }
+.game-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 16px;
+  border: 2px solid var(--surface-border);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  transition: background var(--dur), border-color var(--dur), transform var(--dur);
+}
+.game-option:not(:disabled):active { transform: scale(0.98); }
+@media (hover: hover) { .game-option:not(:disabled):hover { border-color: var(--accent); } }
+.game-option__key {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.game-option__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.game-option:disabled { cursor: default; }
+.game-option.is-correct { background: var(--accent); border-color: var(--accent-hover); color: var(--on-accent); font-weight: 700; }
+.game-option.is-correct .game-option__key { background: var(--accent-hover); color: var(--on-accent); }
+.game-option.is-wrong { background: var(--error-bg); border-color: var(--error); color: var(--on-error-bg); font-weight: 700; }
+.game-option.is-wrong .game-option__key { background: var(--surface); color: var(--on-error-bg); }
+/* Остальные варианты после ответа отходят на второй план (неактивные элементы) */
+.game-option.is-dim { opacity: 0.6; }
+
+.game-foot { padding: var(--sp-4) var(--page-x) calc(var(--sp-5) + var(--safe-bottom)); }
+.game-dontknow { color: var(--text); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.game--feedback .game-foot { padding: var(--sp-4) 0 0; }
+/* После ошибки карточка ужимается, чтобы разбор с «Дальше» влез в экран телефона */
+.game--feedback .game-main { padding-top: var(--sp-3); gap: var(--sp-3); }
+.game--feedback .game-meta { display: none; }
+.game--feedback .game-prompt { flex: none; min-height: 0; gap: var(--sp-1); }
+.game--feedback .game-prompt__text { font-size: 30px; }
+.game--feedback .game-prompt__text:lang(ru) { font-size: 22px; }
+.game--feedback .game-prompt__sub { min-height: 0; }
+.game--feedback .game-prompt__sub .icon-btn { display: none; }
+.game--feedback .game-option { min-height: 50px; padding-top: 6px; padding-bottom: 6px; }
+
+.game-ok {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--btn-h);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+}
+.game-ok__title { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 800; font-size: var(--fs-lg); }
+.game-ok__title svg { color: var(--accent); }
+
+.game-fail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--page-x) calc(var(--sp-5) + var(--safe-bottom));
+  border-radius: var(--r-card-lg) var(--r-card-lg) 0 0;
+  background: var(--error-bg);
+  color: var(--on-error-bg);
+  animation: slide-up 200ms ease-out;
+}
+.game-fail__title { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-h2); font-weight: 800; }
+.game-fail__answer { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.game-fail__line { font-size: 15px; overflow-wrap: anywhere; }
+.game-fail__example { font-style: italic; }
+.game-fail__note { font-size: 13px; }
+.game-fail .btn { margin-top: var(--sp-1); }
+.game-fail__speak { background: var(--surface); color: var(--on-error-bg); }
+
+/* ---------- Итоги (минимальные, полный экран — этап 7) ---------- */
+.results { gap: var(--sp-4); }
+.results-score { align-items: center; text-align: center; gap: var(--sp-1); }
+.results-score__label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
+.results-score__value { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.results-score__note { font-size: 13px; color: var(--text-muted); }
+.results-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; }
+.results-stat { padding: var(--sp-3); border-radius: var(--r-card); background: var(--soft); text-align: center; }
+.results-stat dt { font-size: var(--fs-xs); color: var(--text-muted); }
+.results-stat dd { margin: 2px 0 0; font-size: 22px; font-weight: 800; }
+.results-mistakes { display: flex; flex-direction: column; gap: var(--sp-2); }
+.results-list { list-style: none; margin: 0; padding: 0; }
+.results-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.results-row__main { flex: 1; min-width: 0; }
+.results-row__word { font-weight: 700; overflow-wrap: anywhere; }
+.results-row__trans { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.results-actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: auto; }

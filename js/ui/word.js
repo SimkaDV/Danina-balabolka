@@ -5,24 +5,13 @@ import { LEARNED_STREAK, nextDueAt, isDue } from '../srs.js';
 import { applyEdit, relativeDay, formatDate } from '../dict.js';
 import { h, icon, toast, confirmDialog } from './dom.js';
 import { backHead } from './stub.js';
+import { canSpeak, speak, stopSpeech } from '../speech.js';
 import { statusBadge } from './dictionary.js';
 
 export const screenClass = 'screen--word';
 
-/** Голос для озвучки по языку слова. Полноценный speech.js — на этапе 5. */
-const SPEECH_LANG = { en: 'en-US', es: 'es-ES' };
-const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-
-function speak(w) {
-  if (!canSpeak()) return;
-  const u = new SpeechSynthesisUtterance(w.word);
-  u.lang = SPEECH_LANG[w.lang] || w.lang;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(u);
-}
-
 export function destroy() {
-  if (canSpeak()) window.speechSynthesis.cancel();
+  stopSpeech();
 }
 
 function findWord(id) {
@@ -92,7 +81,7 @@ export function render({ params, navigate }) {
           class: 'icon-btn icon-btn--soft',
           type: 'button',
           'aria-label': 'Озвучить',
-          onClick: () => speak(w),
+          onClick: () => speak(w.word, w.lang),
         }, icon('speaker', 22, 2.2)) : null,
       ),
       h('p', { class: 'word-hero__trans' }, w.translations.join(', ')),

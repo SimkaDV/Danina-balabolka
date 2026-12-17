@@ -1,0 +1,199 @@
+// Игровая сессия: подбор слов, очередь карточек, ответы, возврат ошибок, итоги.
+// Без DOM и localStorage: сохранение прогресса — через колбэк `commit(word)`.
+//
+// Правила:
+// - Счёт — по первой попытке. Прогресс слова (srs.applyAnswer) меняется только на первой попытке.
+// - Ошибка или «Не знаю» возвращает слово в эту же игру через 3–4 карточки;
+//   повтор внутри игры на прогресс не влияет. Слово возвращается, пока не ответишь верно.
+// - Игра заканчивается, когда на каждое слово дан верный ответ (с первой попытки или на повторе).
+
+import { RESULT, WHICH, applyAnswer, answerEffects, filterWords } from '../srs.js';
+import { DIR, buildOptions, promptText, answerText, shuffle } from './options.js';
+
+export const MODE = Object.freeze({ CHOICE: 'choice', INPUT: 'input' });
+
+/** Направление в настройке игры: два фиксированных и микс (случайно для каждой карточки). */
+export const DIRECTION = Object.freeze({ TO_RU: DIR.TO_RU, FROM_RU: DIR.FROM_RU, MIX: 'mix' });
+
+/** Через сколько карточек возвращается ошибка: 3 или 4. */
+export const RETURN_GAP = Object.freeze([3, 4]);
+
+/** Настройки игры по умолчанию. count: число или 'all'. */
+export const DEFAULT_GAME_SETTINGS = Object.freeze({
+  mode: MODE.CHOICE,
+  direction: DIRECTION.TO_RU,
+  lang: '',
+  which: WHICH.DUE,
+  categories: [],
+  count: 10,
+  customCount: 15,
+});
+
+/** Сколько слов будет в игре: count — число, 'all' или 'custom' (тогда берём customCount). */
+export function gameSize(available, { count, customCount } = {}) {
+  if (count === 'all') return available;
+  const n = count === 'custom' ? Number(customCount) : Number(count);
+  if (!Number.isFinite(n) || n < 1) return Math.min(available, 1);
+  return Math.min(available, Math.floor(n));
+}
+
+/**
+ * Подобрать слова для игры по настройкам: фильтр — srs.filterWords, порядок — случайный.
+ * Возвращает { matched, picked }: сколько подходит и какие слова пойдут в игру.
+ */
+export function selectWords(words, settings, now = new Date(), rng = Math.random) {
+  const { lang, which, categories } = settings;
+  const matched = filterWords(words, { lang, which, categories }, now);
+  const picked = shuffle(matched, rng).slice(0, gameSize(matched.length, settings));
+  return { matched: matched.length, picked };
+}
+
+/**
+ * Создать сессию.
+ *   createSession(words, { direction, pool, commit, rng, now })
+ * - words: слова этой игры (в нужном порядке)
+ * - pool: из чего брать неправильные варианты (по умолчанию — words)
+ * - commit(word): сохранить обновлённое слово (вызывается после первой попытки)
+ * - now(): текущее время (для тестов)
+ */
+export function createSession(words, {
+  direction = DIRECTION.TO_RU,
+  pool = words,
+  commit = () => {},
+  rng = Math.random,
+  now = () => new Date(),
+} = {}) {
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const pickDir = () => (direction === DIRECTION.MIX ? (rng() < 0.5 ? DIR.TO_RU : DIR.FROM_RU) : direction);
+
+  /** Очередь карточек: { id, dir, repeat, options?, answered? } */
+  const queue = words.map((w) => ({ id: w.id, dir: pickDir(), repeat: false }));
+  let pos = 0;
+
+  const firstResult = new Map(); // id → RESULT первой попытки
+  const cleared = new Set();     // на слово дан верный ответ
+  const effects = { learned: [], toReview: [], hard: [] };
+  const mistakes = [];           // [{ id, result }] в порядке ошибок
+
+  function current() {
+    const entry = queue[pos];
+    if (!entry) return null;
+    const word = byId.get(entry.id);
+    if (!entry.options) entry.options = buildOptions(word, pool, entry.dir, { rng });
+    return {
+      word,
+      dir: entry.dir,
+      repeat: entry.repeat,
+      prompt: promptText(word, entry.dir),
+      answer: answerText(word, entry.dir),
+      options: entry.options,
+      answered: entry.answered || null,
+    };
+  }
+
+  /** Поменять направление текущей карточки (до ответа). */
+  function flip() {
+    const entry = queue[pos];
+    if (!entry || entry.answered) return current();
+    entry.dir = entry.dir === DIR.TO_RU ? DIR.FROM_RU : DIR.TO_RU;
+    entry.options = null;
+    return current();
+  }
+
+  /**
+   * Ответить на текущую карточку: RESULT.CORRECT | WRONG | DONT_KNOW.
+   * Повторный вызов до next() ничего не меняет и возвращает тот же ответ.
+   * Возвращает { result, correct, first, returnsIn, word }:
+   *   first — первая попытка (идёт в счёт и в прогресс), returnsIn — через сколько карточек слово вернётся.
+   */
+  function answer(result, extra = {}) {
+    const entry = queue[pos];
+    if (!entry) throw new Error('session.answer: игра закончена');
+    if (entry.answered) return entry.answered;
+    if (!Object.values(RESULT).includes(result)) throw new Error(`session.answer: неизвестный результат «${result}»`);
+
+    const id = entry.id;
+    const correct = result === RESULT.CORRECT;
+    const first = !firstResult.has(id);
+
+    if (first) {
+      firstResult.set(id, result);
+      const before = byId.get(id);
+      const after = applyAnswer(before, result, now());
+      byId.set(id, after);
+      commit(after);
+      const fx = answerEffects(before, after);
+      if (fx.becameLearned) effects.learned.push(id);
+      if (fx.becameReview) effects.toReview.push(id);
+      if (fx.becameHard) effects.hard.push(id);
+      if (!correct) mistakes.push({ id, result });
+    }
+
+    let returnsIn = null;
+    if (correct) {
+      cleared.add(id);
+    } else {
+      const gap = RETURN_GAP[Math.floor(rng() * RETURN_GAP.length)];
+      const at = Math.min(pos + 1 + gap, queue.length);
+      queue.splice(at, 0, { id, dir: entry.dir, repeat: true });
+      returnsIn = at - pos - 1;
+    }
+
+    entry.answered = { result, correct, first, returnsIn, word: byId.get(id), ...extra };
+    return entry.answered;
+  }
+
+  /** Выбрать вариант по индексу (режим «выбор из 4»). */
+  function choose(index) {
+    const entry = queue[pos];
+    const card = current();
+    if (!card) throw new Error('session.choose: игра закончена');
+    if (entry.answered) return entry.answered;
+    const opt = card.options[index];
+    if (!opt) throw new Error(`session.choose: нет варианта ${index}`);
+    return answer(opt.correct ? RESULT.CORRECT : RESULT.WRONG, { chosen: index });
+  }
+
+  /** «Не знаю». */
+  function dontKnow() {
+    return answer(RESULT.DONT_KNOW);
+  }
+
+  /** Перейти к следующей карточке. Возвращает её или null, если игра закончена. */
+  function next() {
+    if (queue[pos] && !queue[pos].answered) throw new Error('session.next: сначала ответь на карточку');
+    pos += 1;
+    return current();
+  }
+
+  const isFinished = () => pos >= queue.length;
+
+  /** Прогресс: сколько слов уже «закрыто» верным ответом из общего числа. */
+  const progress = () => ({ done: cleared.size, total: words.length });
+
+  /** Данные для экрана итогов. */
+  function summary() {
+    const list = (ids) => ids.map((id) => byId.get(id));
+    let correctFirst = 0;
+    for (const r of firstResult.values()) if (r === RESULT.CORRECT) correctFirst += 1;
+    return {
+      total: words.length,
+      answered: firstResult.size,
+      correct: correctFirst,
+      wrong: firstResult.size - correctFirst,
+      direction,
+      learned: list(effects.learned),
+      toReview: list(effects.toReview),
+      becameHard: list(effects.hard),
+      mistakes: mistakes.map(({ id, result }) => ({ word: byId.get(id), result })),
+      finished: isFinished(),
+    };
+  }
+
+  return {
+    current, flip, answer, choose, dontKnow, next, isFinished, progress, summary,
+    /** Для тестов и отладки: id карточек, начиная с текущей. */
+    upcoming: () => queue.slice(pos).map((e) => e.id),
+    get position() { return pos; },
+  };
+}
