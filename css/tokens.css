@@ -1,0 +1,62 @@
+/* Дизайн-токены Зубрилки. Значения — из CLAUDE.md и мокапов. */
+:root {
+  /* Цвета */
+  --c-accent: #2F5BFF;
+  --c-accent-press: #1E3FD0;
+  --c-accent-soft: #E8EEFF;
+  --c-text: #111114;
+  --c-text-2: #6B6B76;
+  --c-line: #ECECF0;
+  --c-surface: #F4F4F7;
+  --c-bg: #FFFFFF;
+  --c-on-accent: #FFFFFF;
+
+  /* Статусы: фон / текст */
+  --st-new-bg: #F4F4F7;      --st-new-fg: #4A4A55;
+  --st-learning-bg: #E8EEFF; --st-learning-fg: #1E3FD0;
+  --st-review-bg: #FFF1E6;   --st-review-fg: #9A3412;
+  --st-learned-bg: #E7F6EC;  --st-learned-fg: #11622F;
+  --st-hard-bg: #FDECEA;     --st-hard-fg: #9F1D1D;
+
+  /* Шрифт */
+  --font: Onest, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 17px;
+  --fs-h2: 18px;
+  --fs-h1: 28px;
+  --fs-display: 32px;
+
+  /* Радиусы */
+  --r-xs: 8px;
+  --r-sm: 10px;
+  --r-btn: 16px;
+  --r-input: 14px;
+  --r-card: 18px;
+  --r-card-lg: 24px;
+  --r-pill: 999px;
+
+  /* Отступы */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --page-x: 20px;
+
+  /* Размеры */
+  --tap: 44px;
+  --btn-h: 52px;
+  --tabbar-h: 62px;
+  --max-w: 560px;
+
+  /* Safe area */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --shadow-pop: 0 12px 40px rgba(17, 17, 20, 0.16);
+  --dur: 160ms;
+}

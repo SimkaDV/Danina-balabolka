@@ -1,0 +1,177 @@
+// Хранилище: всё состояние приложения в одном ключе localStorage.
+// Схема: { version, words: [], settings: {}, meta: { lastBackupAt, ... } }
+
+const STORAGE_KEY = 'zubrilka:v1';
+const CORRUPT_KEY = 'zubrilka:corrupt';
+
+/** Текущая версия схемы. Повышаем при изменении формата и добавляем миграцию. */
+export const SCHEMA_VERSION = 1;
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  newPerGame: 10,          // новых слов за игру
+  backupReminderDays: 7,   // напоминание о бэкапе
+});
+
+function emptyState() {
+  return {
+    version: SCHEMA_VERSION,
+    words: [],
+    settings: { ...DEFAULT_SETTINGS },
+    meta: {
+      createdAt: new Date().toISOString(),
+      lastBackupAt: null,
+      persistRequested: false,
+      persisted: null,
+    },
+  };
+}
+
+/**
+ * Миграции: ключ — версия, ИЗ которой мигрируем. Каждая функция получает
+ * состояние версии N и возвращает состояние версии N+1.
+ * Пример на будущее:
+ *   1: (s) => ({ ...s, words: s.words.map((w) => ({ ...w, newField: null })) }),
+ */
+const MIGRATIONS = {};
+
+/** Привести любое сохранённое состояние к текущей версии схемы. */
+export function migrate(raw) {
+  let state = raw && typeof raw === 'object' ? raw : emptyState();
+  let v = Number.isInteger(state.version) ? state.version : 0;
+
+  if (v > SCHEMA_VERSION) {
+    // Данные из более новой версии приложения — не портим, работаем как есть.
+    console.warn(`[store] версия данных ${v} новее приложения ${SCHEMA_VERSION}`);
+    return normalize(state);
+  }
+  while (v < SCHEMA_VERSION) {
+    const step = MIGRATIONS[v];
+    if (step) state = step(state);
+    v += 1;
+    state.version = v;
+  }
+  return normalize(state);
+}
+
+/** Заполнить недостающие поля, не трогая существующие. */
+function normalize(state) {
+  const base = emptyState();
+  return {
+    ...state,
+    version: state.version ?? SCHEMA_VERSION,
+    words: Array.isArray(state.words) ? state.words : [],
+    settings: { ...base.settings, ...(state.settings || {}) },
+    meta: { ...base.meta, ...(state.meta || {}) },
+  };
+}
+
+let state = null;
+const listeners = new Set();
+
+/** Загрузить состояние из localStorage (один раз при старте). */
+export function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (err) {
+    console.error('[store] localStorage недоступен', err);
+  }
+
+  if (raw == null) {
+    state = emptyState();
+    save();
+    return state;
+  }
+
+  try {
+    state = migrate(JSON.parse(raw));
+  } catch (err) {
+    // Повреждённые данные не выбрасываем: откладываем копию, начинаем с пустого.
+    console.error('[store] не удалось прочитать данные', err);
+    try { localStorage.setItem(CORRUPT_KEY, raw); } catch { /* нет места */ }
+    state = emptyState();
+  }
+  save();
+  return state;
+}
+
+/** Текущее состояние (после load()). */
+export function getState() {
+  if (!state) load();
+  return state;
+}
+
+/**
+ * Сохранить состояние. Возвращает true при успехе.
+ * При ошибке (например, переполнение) шлёт событие 'store:error' на window.
+ */
+export function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch (err) {
+    console.error('[store] ошибка сохранения', err);
+    window.dispatchEvent(new CustomEvent('store:error', { detail: err }));
+    return false;
+  }
+}
+
+/**
+ * Изменить состояние и сохранить.
+ *   update((s) => { s.settings.newPerGame = 20; })
+ */
+export function update(mutator) {
+  const s = getState();
+  mutator(s);
+  const ok = save();
+  listeners.forEach((fn) => fn(s));
+  return ok;
+}
+
+/** Подписка на изменения. Возвращает функцию отписки. */
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Заменить всё состояние (загрузка бэкапа «Заменить всё»). */
+export function replaceState(next) {
+  state = migrate(next);
+  const ok = save();
+  listeners.forEach((fn) => fn(state));
+  return ok;
+}
+
+/**
+ * Попросить браузер не удалять данные (navigator.storage.persist()).
+ * Вызывается один раз — при первом запуске; результат пишется в meta.
+ */
+export async function requestPersistence() {
+  const s = getState();
+  if (s.meta.persistRequested) return s.meta.persisted;
+  let persisted = null;
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    }
+  } catch (err) {
+    console.warn('[store] storage.persist недоступен', err);
+  }
+  update((st) => {
+    st.meta.persistRequested = true;
+    st.meta.persisted = persisted;
+  });
+  return persisted;
+}
+
+/** Оценка занятого места (для экрана настроек). */
+export async function storageEstimate() {
+  const bytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+  let quota = null;
+  let persisted = null;
+  try {
+    if (navigator.storage?.estimate) quota = (await navigator.storage.estimate()).quota ?? null;
+    if (navigator.storage?.persisted) persisted = await navigator.storage.persisted();
+  } catch { /* не поддерживается */ }
+  return { bytes, quota, persisted };
+}

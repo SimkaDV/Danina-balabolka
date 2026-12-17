@@ -1,0 +1,121 @@
+// Точка входа: загрузка данных, hash-роутер, нижнее меню.
+import { load, requestPersistence } from './store.js';
+import { h, icon, mount, toast } from './ui/dom.js';
+
+import * as home from './ui/home.js';
+import * as dictionary from './ui/dictionary.js';
+import * as exportScreen from './ui/export.js';
+import * as settings from './ui/settings.js';
+import * as importScreen from './ui/import.js';
+import * as gameSetup from './ui/game-setup.js';
+import * as game from './ui/game.js';
+import * as results from './ui/results.js';
+
+/**
+ * Маршруты. tab — какая вкладка нижнего меню подсвечена;
+ * tabbar: false — меню скрыто (игра).
+ */
+const ROUTES = {
+  '/':           { screen: home,         title: 'Главная',         tab: 'home' },
+  '/dict':       { screen: dictionary,   title: 'Словарь',         tab: 'dict' },
+  '/export':     { screen: exportScreen, title: 'Выгрузка',        tab: 'export' },
+  '/settings':   { screen: settings,     title: 'Настройки',       tab: 'settings' },
+  '/import':     { screen: importScreen, title: 'Импорт слов',     tab: 'dict' },
+  '/game-setup': { screen: gameSetup,    title: 'Настройка игры',  tab: 'home' },
+  '/game':       { screen: game,         title: 'Игра',            tabbar: false },
+  '/results':    { screen: results,      title: 'Итоги',           tabbar: false },
+};
+
+const TABS = [
+  { id: 'home',     href: '#/',         label: 'Главная',   icon: 'home' },
+  { id: 'dict',     href: '#/dict',     label: 'Словарь',   icon: 'book' },
+  { id: 'export',   href: '#/export',   label: 'Выгрузка',  icon: 'download' },
+  { id: 'settings', href: '#/settings', label: 'Настройки', icon: 'sliders' },
+];
+
+const screenEl = document.getElementById('screen');
+const tabbarEl = document.getElementById('tabbar');
+
+/** Разобрать hash: '#/dict?lang=en' → { path: '/dict', params } */
+export function parseHash(hash = location.hash) {
+  const raw = hash.replace(/^#/, '') || '/';
+  const [pathPart, query = ''] = raw.split('?');
+  const path = '/' + pathPart.replace(/^\/+|\/+$/g, '');
+  return { path, params: new URLSearchParams(query) };
+}
+
+/** Программная навигация. */
+export function navigate(path, { replace = false } = {}) {
+  const hash = '#' + path;
+  if (replace) {
+    history.replaceState(null, '', hash);
+    render();
+  } else if (location.hash === hash) {
+    render();
+  } else {
+    location.hash = hash;
+  }
+}
+
+function renderTabbar(activeTab) {
+  mount(tabbarEl, TABS.map((t) =>
+    h('a', {
+      class: 'tabbar__item',
+      href: t.href,
+      'aria-current': t.id === activeTab ? 'page' : null,
+    }, icon(t.icon), t.label),
+  ));
+}
+
+let cleanup = null;
+
+function render() {
+  const { path, params } = parseHash();
+  const route = ROUTES[path];
+  if (!route) {
+    navigate('/', { replace: true });
+    return;
+  }
+
+  if (typeof cleanup === 'function') {
+    try { cleanup(); } catch (err) { console.error(err); }
+  }
+  cleanup = null;
+
+  const showTabbar = route.tabbar !== false;
+  document.body.classList.toggle('no-tabbar', !showTabbar);
+  tabbarEl.hidden = !showTabbar;
+  if (showTabbar) renderTabbar(route.tab);
+
+  screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
+  screenEl.dataset.route = path;
+  document.title = path === '/' ? 'Зубрилка' : `${route.title} · Зубрилка`;
+
+  const ctx = { params, navigate };
+  try {
+    const node = route.screen.render(ctx);
+    mount(screenEl, node);
+    cleanup = route.screen.destroy || null;
+  } catch (err) {
+    console.error('[router] ошибка экрана', path, err);
+    mount(screenEl, h('div', { class: 'empty' },
+      h('div', { class: 'empty__title' }, 'Что-то пошло не так'),
+      h('p', null, 'Попробуй вернуться на главную.'),
+      h('a', { class: 'btn btn--primary', href: '#/' }, 'На главную'),
+    ));
+  }
+  window.scrollTo(0, 0);
+}
+
+function start() {
+  load();
+  window.addEventListener('store:error', () => {
+    toast('Не удалось сохранить данные: в браузере закончилось место', { type: 'error', duration: 5000 });
+  });
+  window.addEventListener('hashchange', render);
+  render();
+  // При первом запуске просим браузер не очищать хранилище.
+  requestPersistence();
+}
+
+start();
