@@ -323,16 +323,6 @@
 
 .segmented--lg button { min-height: var(--tap); font-size: 15px; }
 .segmented--lg button[aria-pressed="true"] { font-weight: 700; }
-/* «Ввод слова» пока недоступен: цвет --text-muted, без прозрачности — контраст сохраняется */
-.segmented .segmented__soon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: default; }
-.segmented__note {
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
 .chip__count { font-weight: 500; }
 .chip__count::before { content: "·"; margin-right: 6px; }
 .chip--check { border-radius: var(--r-sm); }
@@ -504,6 +494,74 @@
 .game-fail__note { font-size: 13px; }
 .game-fail .btn { margin-top: var(--sp-1); }
 .game-fail__speak { background: var(--surface); color: var(--on-error-bg); }
+
+/* ---------- Игра: режим ввода ---------- */
+.game-answer { display: flex; flex-direction: column; gap: 10px; }
+.game-answer__label { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.game-input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color var(--dur), background var(--dur);
+}
+.game-input::placeholder { color: var(--text-muted); opacity: 1; font-weight: 500; }
+/* Обводка фокуса — цветом текста: видна на фоне экрана обеих тем */
+.game-input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.game-input.is-correct, .game-input.is-close { border-color: var(--accent-hover); }
+.game-input.is-wrong { border-color: var(--error); background: var(--error-bg); color: var(--on-error-bg); }
+.game-input.is-empty { animation: game-shake 300ms ease-in-out; }
+@keyframes game-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.game-keys { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
+.game-key {
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--soft);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background var(--dur), color var(--dur);
+}
+.game-key:active, .game-key.is-hit { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }
+.game-key.is-hit { animation: game-key-hit 450ms ease-out forwards; }
+@keyframes game-key-hit { 0%, 70% { background: var(--highlight); color: var(--on-highlight); } 100% { background: var(--soft); color: var(--text); } }
+
+.game-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-actions .btn { min-height: 54px; padding: 0 var(--sp-3); }
+
+.game-ok--hint { align-items: center; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.game-ok__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.game-ok__hint { font-size: 15px; overflow-wrap: anywhere; }
+.game-ok__hint b { font-weight: 800; }
+
+/* Ответ после ошибки: спецсимволы не нужны */
+.game--feedback .game-keys { display: none; }
+.game--input.game--feedback .game-answer__label { display: none; }
+/* После ошибки в режиме ввода карточка остаётся по центру, поле — над разбором */
+.game--input.game--feedback .game-prompt { flex: 1; }
+.game--input.game--feedback .game-main { padding-bottom: var(--sp-4); }
+
+/* Открыта экранная клавиатура: игра ужимается до видимой области */
+.game--kb { flex: none; height: calc(var(--game-vh, 100dvh) - var(--sp-4) - var(--safe-top)); min-height: 0; }
+.game--kb .game-main { padding-top: var(--sp-3); gap: var(--sp-3); }
+.game--kb .game-meta { display: none; }
+.game--kb .game-prompt { min-height: 0; gap: var(--sp-1); }
+.game--kb .game-prompt__text { font-size: 30px; }
+.game--kb .game-prompt__text:lang(ru) { font-size: 24px; }
+.game--kb .game-prompt__sub { min-height: 0; }
+.game--kb .game-answer__label { display: none; }
+.game--kb .game-foot { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
 
 /* ---------- Итоги (минимальные, полный экран — этап 7) ---------- */
 .results { gap: var(--sp-4); }

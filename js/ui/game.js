@@ -1,7 +1,10 @@
-// Экран игры (#/game): режим «выбор из 4». Логика — в js/game/session.js, здесь только DOM.
+// Экран игры (#/game): режимы «выбор из 4» и «ввод». Логика — в js/game/session.js
+// и js/game/check.js, здесь только DOM.
 import { LANGS } from '../model.js';
 import { RESULT } from '../srs.js';
 import { DIR } from '../game/options.js';
+import { MODE } from '../game/session.js';
+import { CHECK } from '../game/check.js';
 import { getSession, clearSession, setResults } from '../game/current.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
 import { plural } from '../dict.js';
@@ -14,6 +17,13 @@ const CORRECT_DELAY = 750;
 
 const LANG_SHORT = { en: 'EN', es: 'ES' };
 const LANG_TO = { en: 'английский', es: 'испанский' };
+const LANG_WRITE = { en: 'Напиши по-английски', es: 'Напиши по-испански' };
+
+/** Кнопки спецсимволов для ответа на языке. */
+const SPECIAL_KEYS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'] };
+
+/** Клавиатура телефона открыта, если видимая область ниже полной на столько. */
+const KEYBOARD_RATIO = 0.8;
 
 let cleanupFns = [];
 export function destroy() {
@@ -27,7 +37,8 @@ function dirLabel(lang, dir) {
   return dir === DIR.FROM_RU ? `RU → ${code}` : `${code} → RU`;
 }
 
-function taskText(lang, dir) {
+function taskText(lang, dir, input) {
+  if (input && dir === DIR.FROM_RU && LANG_WRITE[lang]) return LANG_WRITE[lang];
   return dir === DIR.FROM_RU ? `Переведи на ${LANG_TO[lang] || (LANGS[lang] || lang).toLowerCase()}` : 'Переведи на русский';
 }
 
@@ -42,7 +53,8 @@ export function render({ navigate }) {
     return h('div', { class: 'screen__body' });
   }
 
-  const root = h('div', { class: 'game' });
+  const inputMode = session.mode === MODE.INPUT;
+  const root = h('div', { class: ['game', inputMode && 'game--input'] });
   let timer = null;
   let leaving = false;
 
@@ -59,6 +71,42 @@ export function render({ navigate }) {
   const main = h('div', { class: 'game-main' });
   const foot = h('div', { class: 'game-foot' });
   root.append(head, main, foot, live);
+
+  // ---------- Режим ввода: поле живёт всё время игры, чтобы не терять фокус и клавиатуру ----------
+  let field = null;
+  let keysRow = null;
+  let answerBox = null;
+  let metaEl = null;
+  let promptEl = null;
+  if (inputMode) {
+    field = h('input', {
+      id: 'game-answer',
+      class: 'game-input',
+      type: 'text',
+      autocomplete: 'off',
+      autocorrect: 'off',
+      autocapitalize: 'none',
+      spellcheck: 'false',
+      enterkeyhint: 'done',
+      'aria-describedby': 'game-answer-task',
+      onBeforeinput: (e) => { if (session.current()?.answered) e.preventDefault(); },
+    });
+    keysRow = h('div', { class: 'game-keys', role: 'group', 'aria-label': 'Буквы со знаками' });
+    const form = h('form', {
+      id: 'game-form',
+      class: 'game-answer',
+      novalidate: true,
+      autocomplete: 'off',
+      onSubmit: (e) => { e.preventDefault(); onSubmit(); },
+    },
+    h('label', { class: 'game-answer__label', for: 'game-answer' }, 'Твой ответ'),
+    field,
+    keysRow);
+    answerBox = form;
+    metaEl = h('div');
+    promptEl = h('div');
+    main.append(metaEl, promptEl, answerBox);
+  }
 
   function updateProgress() {
     const { done, total } = session.progress();
@@ -97,7 +145,13 @@ export function render({ navigate }) {
     if (!session.current()?.answered) return;
     session.next();
     if (session.isFinished()) finish();
-    else draw();
+    else {
+      draw();
+      if (inputMode) {
+        field.focus({ preventScroll: true });
+        keepVisible();
+      }
+    }
   }
 
   function speakBtn(word, extraClass) {
@@ -114,10 +168,14 @@ export function render({ navigate }) {
     const card = session.current();
     if (!card) { finish(); return; }
     updateProgress();
-    const { word, dir, options, answered } = card;
-    const foreign = dir === DIR.TO_RU;
+    if (inputMode) drawInput(card);
+    else drawChoice(card);
+    root.classList.toggle('game--feedback', Boolean(card.answered && !card.answered.correct));
+  }
 
-    const meta = h('div', { class: 'game-meta' },
+  function metaFor(card) {
+    const { word, dir, answered } = card;
+    return h('div', { class: 'game-meta' },
       word.categories[0] ? h('span', { class: 'badge badge--new game-meta__cat' }, word.categories[0]) : h('span'),
       h('button', {
         class: 'game-meta__dir',
@@ -127,9 +185,13 @@ export function render({ navigate }) {
         onClick: () => { session.flip(); draw(); },
       }, dirLabel(word.lang, dir)),
     );
+  }
 
-    const prompt = h('div', { class: ['game-prompt', answered && 'game-prompt--compact'] },
-      h('div', { class: 'game-prompt__task' }, taskText(word.lang, dir)),
+  function promptFor(card) {
+    const { word, dir, answered } = card;
+    const foreign = dir === DIR.TO_RU;
+    return h('div', { class: ['game-prompt', answered && 'game-prompt--compact'] },
+      h('div', { class: 'game-prompt__task', id: 'game-answer-task' }, taskText(word.lang, dir, inputMode)),
       h('div', { class: 'game-prompt__text', lang: foreign ? word.lang : 'ru' }, card.prompt),
       foreign && (word.transcription || canSpeak())
         ? h('div', { class: 'game-prompt__sub' },
@@ -137,6 +199,88 @@ export function render({ navigate }) {
           speakBtn(word))
         : null,
     );
+  }
+
+  function dontKnowBtn(cls) {
+    return h('button', { class: cls, type: 'button', onClick: dontKnow }, 'Не знаю');
+  }
+
+  function drawInput(card) {
+    const { word, dir, answered } = card;
+    const answerLang = dir === DIR.TO_RU ? 'ru' : word.lang;
+
+    const meta = metaFor(card);
+    metaEl.replaceWith(meta);
+    metaEl = meta;
+    const prompt = promptFor(card);
+    promptEl.replaceWith(prompt);
+    promptEl = prompt;
+
+    // Поле: новая карточка — пусто; после ответа — что ввёл, с цветом результата.
+    const state = answered
+      ? (answered.correct ? (answered.check?.result === CHECK.CORRECT ? 'is-correct' : 'is-close') : 'is-wrong')
+      : '';
+    field.className = ['game-input', state].filter(Boolean).join(' ');
+    field.lang = answerLang;
+    if (!answered) field.value = '';
+    // «Не знаю»: пустое поле не нужно — остаётся только разбор
+    answerBox.hidden = answered?.result === RESULT.DONT_KNOW;
+    field.setAttribute('aria-readonly', String(Boolean(answered)));
+    if (answered && !answered.correct) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+
+    const keys = answered ? [] : (SPECIAL_KEYS[answerLang] || []);
+    keysRow.replaceChildren(...keys.map((ch) => h('button', {
+      class: 'game-key',
+      type: 'button',
+      tabindex: '-1',
+      'aria-label': `Вставить ${ch}`,
+      // Не забираем фокус у поля: клавиатура телефона не прячется
+      onPointerdown: (e) => e.preventDefault(),
+      onMousedown: (e) => e.preventDefault(),
+      onClick: (e) => insertChar(ch, e.currentTarget),
+    }, ch)));
+    keysRow.hidden = !keys.length;
+
+    foot.replaceChildren(answered ? feedback(card) : h('div', { class: 'game-actions' },
+      dontKnowBtn('btn game-actions__dontknow'),
+      h('button', { class: 'btn btn--primary', type: 'submit', form: 'game-form' }, 'Проверить'),
+    ));
+  }
+
+  function insertChar(ch, btn) {
+    if (session.current()?.answered) return;
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? start;
+    field.setRangeText(ch, start, end, 'end');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.focus({ preventScroll: true });
+    btn.classList.remove('is-hit');
+    void btn.offsetWidth; // перезапуск подсветки при повторном нажатии
+    btn.classList.add('is-hit');
+  }
+
+  function onSubmit() {
+    const card = session.current();
+    if (!card) return;
+    if (card.answered) { next(); return; }
+    const res = session.submit(field.value);
+    if (!res) {
+      // Пустой ответ — не отправляем, просто подсказываем
+      field.classList.add('is-empty');
+      setTimeout(() => field.classList.remove('is-empty'), 400);
+      field.focus();
+      return;
+    }
+    afterAnswer(res);
+  }
+
+  function drawChoice(card) {
+    const { word, dir, options, answered } = card;
+    const foreign = dir === DIR.TO_RU;
+
+    const meta = metaFor(card);
+    const prompt = promptFor(card);
 
     const list = h('div', { class: 'game-options', role: 'group', 'aria-label': 'Варианты ответа' },
       options.map((opt, i) => {
@@ -161,14 +305,24 @@ export function render({ navigate }) {
     );
 
     main.replaceChildren(meta, prompt, list);
-    foot.replaceChildren(answered ? feedback(card) : h('button', {
-      class: 'btn btn--ghost btn--block game-dontknow', type: 'button', onClick: dontKnow,
-    }, 'Не знаю'));
-    root.classList.toggle('game--feedback', Boolean(answered && !answered.correct));
+    foot.replaceChildren(answered ? feedback(card) : dontKnowBtn('btn btn--ghost btn--block game-dontknow'));
   }
 
   function feedback(card) {
     const { word, answered } = card;
+    const kind = answered.check?.result;
+    if (answered.correct && (kind === CHECK.TYPO || kind === CHECK.ACCENT)) {
+      const lang = card.dir === DIR.TO_RU ? 'ru' : word.lang;
+      return h('div', { class: 'game-ok game-ok--hint' },
+        h('div', { class: 'game-ok__body' },
+          h('span', { class: 'game-ok__title' }, icon('check', 22, 2.6), 'Засчитано'),
+          h('span', { class: 'game-ok__hint' },
+            kind === CHECK.TYPO ? 'с опечаткой: ' : 'правильно с ударением: ',
+            h('b', { lang }, answered.check.matched || card.answer)),
+        ),
+        h('button', { class: 'btn btn--primary btn--sm', type: 'button', 'data-next': '', onClick: next }, 'Дальше'),
+      );
+    }
     if (answered.correct) {
       return h('div', { class: 'game-ok' },
         h('span', { class: 'game-ok__title' }, icon('check', 22, 2.6), card.repeat ? 'Верно, запомнил' : 'Верно!'),
@@ -196,11 +350,18 @@ export function render({ navigate }) {
     const card = session.current();
     draw();
     live.textContent = res.correct ? 'Верно' : `Неверно. Правильный ответ: ${card.answer}`;
-    if (res.correct) {
+    const kind = res.check?.result;
+    const hint = kind === CHECK.TYPO || kind === CHECK.ACCENT;
+    if (hint) live.textContent = `Засчитано. Правильно: ${res.check.matched || card.answer}`;
+    if (res.correct && !hint) {
       timer = setTimeout(next, CORRECT_DELAY);
     }
     const nextBtn = foot.querySelector('[data-next]');
-    if (nextBtn) {
+    if (inputMode && res.correct) {
+      // Фокус остаётся в поле: клавиатура не прячется, Enter — «Дальше»
+      field.focus({ preventScroll: true });
+      keepVisible();
+    } else if (nextBtn) {
       nextBtn.focus({ preventScroll: true });
       nextBtn.scrollIntoView({ block: 'nearest' });
     }
@@ -222,10 +383,10 @@ export function render({ navigate }) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const card = session.current();
     if (!card) return;
-    if (!card.answered && /^[1-9]$/.test(e.key)) {
+    if (!inputMode && !card.answered && /^[1-9]$/.test(e.key)) {
       const i = Number(e.key) - 1;
       if (i < card.options.length) { e.preventDefault(); choose(i); }
-    } else if (card.answered && e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+    } else if (card.answered && e.key === 'Enter' && !e.isComposing && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
       next();
     }
@@ -236,6 +397,40 @@ export function render({ navigate }) {
     clearTimeout(timer);
   });
 
+  // ---------- Экранная клавиатура телефона ----------
+  // Когда клавиатура открыта, игра ужимается до видимой области (visualViewport),
+  // чтобы поле, спецсимволы и «Проверить» не уходили под клавиатуру.
+  const vv = window.visualViewport;
+  let fullHeight = vv ? vv.height : window.innerHeight;
+  function fitViewport() {
+    if (!vv || !inputMode) return;
+    fullHeight = Math.max(fullHeight, window.innerHeight, vv.height);
+    const kb = vv.height < fullHeight * KEYBOARD_RATIO;
+    root.classList.toggle('game--kb', kb);
+    root.style.setProperty('--game-vh', `${Math.round(vv.height)}px`);
+    if (kb) keepVisible();
+  }
+  function keepVisible() {
+    if (!inputMode) return;
+    requestAnimationFrame(() => {
+      if (root.classList.contains('game--kb')) window.scrollTo(0, 0);
+      foot.scrollIntoView({ block: 'nearest' });
+      answerBox.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  if (vv && inputMode) {
+    vv.addEventListener('resize', fitViewport);
+    vv.addEventListener('scroll', fitViewport);
+    cleanupFns.push(() => {
+      vv.removeEventListener('resize', fitViewport);
+      vv.removeEventListener('scroll', fitViewport);
+    });
+  }
+
   draw();
+  if (inputMode) {
+    // Автофокус после вставки экрана в DOM
+    queueMicrotask(() => { field.focus({ preventScroll: true }); fitViewport(); });
+  }
   return root;
 }

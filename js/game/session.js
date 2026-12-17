@@ -6,9 +6,12 @@
 // - Ошибка или «Не знаю» возвращает слово в эту же игру через 3–4 карточки;
 //   повтор внутри игры на прогресс не влияет. Слово возвращается, пока не ответишь верно.
 // - Игра заканчивается, когда на каждое слово дан верный ответ (с первой попытки или на повторе).
+// - Оба режима — одна сессия: «выбор из 4» отвечает через choose(), «ввод» — через submit().
+//   Ввод с опечаткой или без ударений (check.js: typo / accent) для статусов — верный ответ.
 
 import { RESULT, WHICH, applyAnswer, answerEffects, filterWords } from '../srs.js';
 import { DIR, buildOptions, promptText, answerText, shuffle } from './options.js';
+import { checkAnswer, isAccepted } from './check.js';
 
 export const MODE = Object.freeze({ CHOICE: 'choice', INPUT: 'input' });
 
@@ -50,13 +53,15 @@ export function selectWords(words, settings, now = new Date(), rng = Math.random
 
 /**
  * Создать сессию.
- *   createSession(words, { direction, pool, commit, rng, now })
+ *   createSession(words, { mode, direction, pool, commit, rng, now })
+ * - mode: MODE.CHOICE (варианты строятся для карточек) или MODE.INPUT (вариантов нет)
  * - words: слова этой игры (в нужном порядке)
  * - pool: из чего брать неправильные варианты (по умолчанию — words)
  * - commit(word): сохранить обновлённое слово (вызывается после первой попытки)
  * - now(): текущее время (для тестов)
  */
 export function createSession(words, {
+  mode = MODE.CHOICE,
   direction = DIRECTION.TO_RU,
   pool = words,
   commit = () => {},
@@ -79,14 +84,14 @@ export function createSession(words, {
     const entry = queue[pos];
     if (!entry) return null;
     const word = byId.get(entry.id);
-    if (!entry.options) entry.options = buildOptions(word, pool, entry.dir, { rng });
+    if (mode === MODE.CHOICE && !entry.options) entry.options = buildOptions(word, pool, entry.dir, { rng });
     return {
       word,
       dir: entry.dir,
       repeat: entry.repeat,
       prompt: promptText(word, entry.dir),
       answer: answerText(word, entry.dir),
-      options: entry.options,
+      options: entry.options || [],
       answered: entry.answered || null,
     };
   }
@@ -126,7 +131,7 @@ export function createSession(words, {
       if (fx.becameLearned) effects.learned.push(id);
       if (fx.becameReview) effects.toReview.push(id);
       if (fx.becameHard) effects.hard.push(id);
-      if (!correct) mistakes.push({ id, result });
+      if (!correct) mistakes.push({ id, result, input: extra.input ?? null });
     }
 
     let returnsIn = null;
@@ -152,6 +157,20 @@ export function createSession(words, {
     const opt = card.options[index];
     if (!opt) throw new Error(`session.choose: нет варианта ${index}`);
     return answer(opt.correct ? RESULT.CORRECT : RESULT.WRONG, { chosen: index });
+  }
+
+  /**
+   * Ввести ответ (режим «ввод»). Пустой ввод не считается ответом — вернёт null.
+   * В ответе есть check: { result: correct|typo|accent|wrong, expected, matched } и input.
+   */
+  function submit(input) {
+    const entry = queue[pos];
+    const card = current();
+    if (!card) throw new Error('session.submit: игра закончена');
+    if (entry.answered) return entry.answered;
+    if (!String(input ?? '').trim()) return null;
+    const check = checkAnswer(input, card.word, card.dir);
+    return answer(isAccepted(check.result) ? RESULT.CORRECT : RESULT.WRONG, { check, input: String(input) });
   }
 
   /** «Не знаю». */
@@ -185,13 +204,13 @@ export function createSession(words, {
       learned: list(effects.learned),
       toReview: list(effects.toReview),
       becameHard: list(effects.hard),
-      mistakes: mistakes.map(({ id, result }) => ({ word: byId.get(id), result })),
+      mistakes: mistakes.map(({ id, result, input }) => ({ word: byId.get(id), result, input })),
       finished: isFinished(),
     };
   }
 
   return {
-    current, flip, answer, choose, dontKnow, next, isFinished, progress, summary,
+    mode, current, flip, answer, choose, submit, dontKnow, next, isFinished, progress, summary,
     /** Для тестов и отладки: id карточек, начиная с текущей. */
     upcoming: () => queue.slice(pos).map((e) => e.id),
     get position() { return pos; },

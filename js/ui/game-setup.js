@@ -8,7 +8,7 @@ import {
   MODE, DIRECTION, DEFAULT_GAME_SETTINGS, gameSize, selectWords, createSession,
 } from '../game/session.js';
 import { setSession } from '../game/current.js';
-import { h, icon, toast } from './dom.js';
+import { h, icon } from './dom.js';
 import { backHead } from './stub.js';
 
 export const screenClass = 'screen--setup';
@@ -19,6 +19,10 @@ const DIRECTIONS = [
   [DIRECTION.FROM_RU, 'РУ → ИН', 'С русского на иностранный'],
   [DIRECTION.MIX, 'Микс', 'Направление случайно для каждой карточки'],
 ];
+const MODES = [
+  [MODE.CHOICE, 'Выбор из 4', 'Выбрать правильный вариант из четырёх'],
+  [MODE.INPUT, 'Ввод слова', 'Написать ответ самому'],
+];
 const COUNTS = [[10, '10'], [20, '20'], [30, '30'], ['all', 'Все'], ['custom', 'Своё']];
 const MAX_CUSTOM = 500;
 
@@ -26,7 +30,7 @@ const MAX_CUSTOM = 500;
 function loadSettings(words) {
   const saved = getState().settings.game || {};
   const s = { ...DEFAULT_GAME_SETTINGS, ...saved, categories: [...(saved.categories || [])] };
-  s.mode = MODE.CHOICE; // ввод — на этапе 6
+  if (!Object.values(MODE).includes(s.mode)) s.mode = DEFAULT_GAME_SETTINGS.mode;
   if (!Object.values(DIRECTION).includes(s.direction)) s.direction = DEFAULT_GAME_SETTINGS.direction;
   if (!Object.values(WHICH).includes(s.which)) s.which = DEFAULT_GAME_SETTINGS.which;
   if (![10, 20, 30, 'all', 'custom'].includes(s.count)) s.count = DEFAULT_GAME_SETTINGS.count;
@@ -94,14 +98,8 @@ export function render({ navigate }) {
     const inGame = gameSize(matched, s);
 
     const mode = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Режим' },
-      pressBtn('', 'mode-choice', true, 'Выбор из 4', () => {}),
-      h('button', {
-        type: 'button',
-        'aria-disabled': 'true',
-        'data-focus': 'mode-input',
-        class: 'segmented__soon',
-        onClick: () => toast('Режим ввода слова появится в следующем обновлении'),
-      }, 'Ввод слова', h('span', { class: 'segmented__note' }, 'скоро')),
+      MODES.map(([id, label, title]) => pressBtn('', `mode-${id}`, s.mode === id, label,
+        () => set({ mode: id }, `mode-${id}`), { title })),
     );
 
     const direction = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Направление' },
@@ -201,6 +199,7 @@ export function render({ navigate }) {
     const { picked } = selectWords(all, s, new Date());
     if (!picked.length) return;
     const session = createSession(picked, {
+      mode: s.mode,
       direction: s.direction,
       pool: all,
       commit: (w) => update((st) => {
