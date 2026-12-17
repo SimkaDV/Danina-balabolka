@@ -10,8 +10,8 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--c-bg);
-  color: var(--c-text);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font);
   font-size: var(--fs-md);
   line-height: 1.4;
@@ -24,16 +24,32 @@ h1 { font-size: var(--fs-h1); font-weight: 800; line-height: 1.15; }
 h2 { font-size: var(--fs-h2); font-weight: 700; line-height: 1.25; }
 h3 { font-size: var(--fs-md); font-weight: 700; }
 
-a { color: var(--c-accent); }
+/* Ссылки цветом текста: --accent на --bg «Леса» не даёт 4.5:1 */
+a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 img, svg { display: block; }
 [hidden] { display: none !important; }
 
+/* Фокус цветом текста — виден на любом фоне обеих тем */
 :focus-visible {
-  outline: 2px solid var(--c-accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+/* Скролл: тонкий 6px, дорожка прозрачная, без стрелок */
+/* Firefox. В Chrome/Safari scrollbar-color отключил бы ::-webkit-scrollbar (6px и hover) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+::-webkit-scrollbar-button { display: none; }
 
 .visually-hidden {
   position: absolute !important;

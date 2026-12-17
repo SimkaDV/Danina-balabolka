@@ -69,6 +69,7 @@ const ICONS = {
   upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
   play: '<path d="M8 5v14l11-7z"/>',
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
   wrench: '<path d="M14 6a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3l8-8a4 4 0 0 0-2-2z"/>',
 };
 

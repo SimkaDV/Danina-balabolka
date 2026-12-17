@@ -10,8 +10,8 @@
   padding: 0 var(--sp-5);
   border: 0;
   border-radius: var(--r-btn);
-  background: var(--c-surface);
-  color: var(--c-text);
+  background: var(--soft);
+  color: var(--text);
   font-size: var(--fs-lg);
   font-weight: 700;
   text-decoration: none;
@@ -21,12 +21,14 @@
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; pointer-events: none; }
 .btn--block { display: flex; width: 100%; }
-.btn--primary { background: var(--c-accent); color: var(--c-on-accent); }
-.btn--primary:active { background: var(--c-accent-press); }
-.btn--white { background: var(--c-bg); color: var(--c-text); }
-.btn--outline { background: var(--c-bg); border: 1.5px solid var(--c-line); }
-.btn--ghost { background: transparent; color: var(--c-text-2); }
-.btn--danger { background: var(--st-hard-bg); color: var(--st-hard-fg); }
+.btn--primary { background: var(--accent); color: var(--on-accent); }
+.btn--primary:active { background: var(--accent-hover); }
+@media (hover: hover) { .btn--primary:hover { background: var(--accent-hover); } }
+.btn--white { background: var(--surface); color: var(--text); }
+.btn--outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--surface-border); }
+.btn--ghost { background: transparent; color: var(--text-muted); }
+.btn--danger { background: var(--error-bg); color: var(--on-error-bg); }
+.btn--error { background: var(--error); color: var(--on-error); }
 .btn--sm { min-height: var(--tap); padding: 0 var(--sp-4); font-size: var(--fs-md); border-radius: var(--r-input); }
 
 .icon-btn {
@@ -38,11 +40,11 @@
   border: 0;
   border-radius: var(--r-input);
   background: transparent;
-  color: var(--c-text);
+  color: var(--text);
   text-decoration: none;
 }
-.icon-btn--accent { background: var(--c-accent); color: var(--c-on-accent); }
-.icon-btn--soft { background: var(--c-accent-soft); color: var(--c-accent); border-radius: var(--r-pill); }
+.icon-btn--accent { background: var(--accent); color: var(--on-accent); }
+.icon-btn--soft { background: var(--tint); color: var(--on-tint); border-radius: var(--r-pill); }
 
 /* ---------- Плашки статусов ---------- */
 .badge {
@@ -54,14 +56,17 @@
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-  background: var(--st-new-bg);
-  color: var(--st-new-fg);
+  background: var(--status-new-bg);
+  color: var(--status-new-text);
 }
-.badge--new      { background: var(--st-new-bg);      color: var(--st-new-fg); }
-.badge--learning { background: var(--st-learning-bg); color: var(--st-learning-fg); }
-.badge--review   { background: var(--st-review-bg);   color: var(--st-review-fg); }
-.badge--learned  { background: var(--st-learned-bg);  color: var(--st-learned-fg); }
-.badge--hard     { background: var(--st-hard-bg);     color: var(--st-hard-fg); }
+.badge--new      { background: var(--status-new-bg);      color: var(--status-new-text); }
+.badge--learning { background: var(--status-learning-bg); color: var(--status-learning-text); }
+.badge--repeat   { background: var(--status-repeat-bg);   color: var(--status-repeat-text); }
+.badge--learned  { background: var(--status-learned-bg);  color: var(--status-learned-text); }
+.badge--hard     { background: var(--status-hard-bg);     color: var(--status-hard-text); }
+/* «+10 новых» и прочие яркие акценты — плашкой, а не цветом текста:
+   в «Классике» --highlight совпадает с --accent */
+.badge--highlight { background: var(--highlight); color: var(--on-highlight); }
 
 /* ---------- Чипы (фильтры, выбор) ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -71,18 +76,24 @@
   gap: 6px;
   min-height: var(--tap);
   padding: 0 14px;
-  border: 1.5px solid var(--c-line);
+  border: 1.5px solid var(--surface-border);
   border-radius: var(--r-pill);
-  background: var(--c-bg);
-  color: var(--c-text);
+  background: var(--surface);
+  color: var(--text);
   font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
 }
 .chip[aria-pressed="true"], .chip.is-active {
-  background: var(--c-text);
-  border-color: var(--c-text);
-  color: var(--c-bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+/* Выбранные категории */
+.chip--tint[aria-pressed="true"], .chip--tint.is-active {
+  background: var(--tint);
+  border-color: var(--tint);
+  color: var(--on-tint);
 }
 
 /* Сегментированный переключатель */
@@ -93,7 +104,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-input);
-  background: var(--c-surface);
+  background: var(--soft);
 }
 .segmented button {
   min-height: 40px;
@@ -102,12 +113,12 @@
   background: transparent;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--c-text-2);
+  color: var(--text-muted);
 }
 .segmented button[aria-pressed="true"] {
-  background: var(--c-bg);
-  color: var(--c-text);
-  box-shadow: 0 1px 3px rgba(17, 17, 20, 0.08);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 
 /* ---------- Карточки ---------- */
@@ -117,15 +128,16 @@
   gap: var(--sp-3);
   padding: var(--sp-4);
   border-radius: var(--r-card);
-  background: var(--c-surface);
-  color: var(--c-text);
+  background: var(--soft);
+  color: var(--text);
   text-decoration: none;
 }
 .card--lg { padding: var(--sp-5); border-radius: var(--r-card-lg); }
-.card--accent { background: var(--c-accent); color: var(--c-on-accent); }
-.card--outline { background: var(--c-bg); border: 1.5px solid var(--c-line); }
+.card--accent { background: var(--accent); color: var(--on-accent); }
+.card--surface { background: var(--surface); border: 1.5px solid var(--surface-border); }
 .card__title { font-weight: 700; font-size: var(--fs-md); }
-.card__sub { font-size: 13px; color: var(--c-text-2); }
+.card__sub { font-size: 13px; color: var(--text-muted); }
+.card--accent .card__sub { color: inherit; }
 
 /* Строка списка (слова, настройки) */
 .row {
@@ -134,10 +146,10 @@
   gap: var(--sp-3);
   min-height: var(--tap);
   padding: var(--sp-3) 0;
-  border-top: 1px solid var(--c-line);
+  border-top: 1px solid var(--line);
 }
 .row__main { flex: 1; min-width: 0; }
-.row__meta { font-size: var(--fs-xs); color: var(--c-text-2); }
+.row__meta { font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* ---------- Поля ---------- */
 .field {
@@ -146,10 +158,12 @@
   gap: var(--sp-2);
   min-height: 46px;
   padding: 0 14px;
+  border: 1.5px solid var(--surface-border);
   border-radius: var(--r-input);
-  background: var(--c-surface);
-  color: var(--c-text-2);
+  background: var(--surface);
+  color: var(--text-muted);
 }
+.field.is-error { border-color: var(--error); }
 .field input, .field textarea {
   flex: 1;
   min-width: 0;
@@ -157,21 +171,21 @@
   background: transparent;
   outline: none;
   font-size: var(--fs-md); /* 16px — без автозума на iOS */
-  color: var(--c-text);
+  color: var(--text);
 }
 
 /* Прогресс-бар */
 .progress {
   height: 8px;
   border-radius: 8px;
-  background: var(--c-line);
+  background: var(--progress-track);
   overflow: hidden;
 }
 .progress__bar {
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: var(--c-accent);
+  background: var(--progress-fill);
   transition: width 240ms ease;
 }
 
@@ -198,10 +212,8 @@
   max-width: var(--max-w);
   margin: 0 auto;
   padding: var(--sp-2) var(--sp-2) calc(var(--sp-2) + var(--safe-bottom));
-  border-top: 1px solid var(--c-line);
-  background: rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: saturate(1.8) blur(12px);
-  backdrop-filter: saturate(1.8) blur(12px);
+  border-top: 1px solid var(--surface-border);
+  background: var(--nav-bg);
 }
 .no-tabbar .tabbar { display: none; }
 .tabbar__item {
@@ -211,12 +223,12 @@
   justify-content: center;
   gap: 3px;
   min-height: var(--tap);
-  color: var(--c-text-2);
+  color: var(--nav-inactive);
   font-size: var(--fs-xs);
   font-weight: 600;
   text-decoration: none;
 }
-.tabbar__item[aria-current="page"] { color: var(--c-accent); font-weight: 700; }
+.tabbar__item[aria-current="page"] { color: var(--nav-active); font-weight: 700; }
 
 /* ---------- Заглушка ---------- */
 .empty {
@@ -228,7 +240,7 @@
   gap: var(--sp-3);
   padding: var(--sp-7) var(--sp-4);
   text-align: center;
-  color: var(--c-text-2);
+  color: var(--text-muted);
 }
 .empty__icon {
   width: 64px;
@@ -236,10 +248,10 @@
   display: grid;
   place-items: center;
   border-radius: 20px;
-  background: var(--c-surface);
-  color: var(--c-text-2);
+  background: var(--soft);
+  color: var(--text-muted);
 }
-.empty__title { font-size: var(--fs-h2); font-weight: 700; color: var(--c-text); }
+.empty__title { font-size: var(--fs-h2); font-weight: 700; color: var(--text); }
 
 /* ---------- Модалка (confirm) ---------- */
 .modal {
@@ -250,7 +262,7 @@
   align-items: flex-end;
   justify-content: center;
   padding: var(--sp-3) var(--sp-3) calc(var(--sp-3) + var(--safe-bottom));
-  background: rgba(17, 17, 20, 0.4);
+  background: var(--overlay);
   animation: fade-in var(--dur) ease-out;
 }
 .modal__box {
@@ -261,12 +273,13 @@
   gap: var(--sp-3);
   padding: var(--sp-5);
   border-radius: var(--r-card-lg);
-  background: var(--c-bg);
+  background: var(--surface);
+  color: var(--text);
   box-shadow: var(--shadow-pop);
   animation: slide-up 200ms ease-out;
 }
 .modal__title { font-size: 20px; font-weight: 800; }
-.modal__text { color: var(--c-text-2); }
+.modal__text { color: var(--text-muted); }
 .modal__actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 @media (min-width: 600px) {
   .modal { align-items: center; }
@@ -291,8 +304,8 @@
   max-width: 420px;
   padding: 12px 16px;
   border-radius: var(--r-input);
-  background: var(--c-text);
-  color: var(--c-bg);
+  background: var(--text);
+  color: var(--surface);
   font-size: 15px;
   font-weight: 600;
   box-shadow: var(--shadow-pop);
@@ -300,8 +313,8 @@
   animation: slide-up 200ms ease-out;
   transition: opacity 200ms, transform 200ms;
 }
-.toast--error { background: var(--st-hard-fg); }
-.toast--success { background: var(--st-learned-fg); }
+.toast--error { background: var(--error); color: var(--on-error); }
+.toast--success { background: var(--accent); color: var(--on-accent); }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
 
 @keyframes fade-in { from { opacity: 0; } }

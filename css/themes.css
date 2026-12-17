@@ -1,0 +1,76 @@
+/* Темы оформления. Единственное место, где есть hex-цвета.
+   Тема задаётся атрибутом <html data-theme="forest|classic">, по умолчанию — «Лес».
+   Селекторы без :root, чтобы data-theme на любом элементе (превью тем в настройках)
+   включал цвета своей темы внутри него.
+   Имена переменных общие, значения у каждой темы свои. */
+
+/* ---------- «Лес» (forest, по умолчанию) ---------- */
+:root,
+[data-theme="forest"] {
+  --bg: #8EAD64;
+  --surface: #F7F3E3;
+  --surface-border: transparent;
+  --soft: #B7CE8E;
+  --line: #7C9B55;
+  --text: #1C2A14;
+  --text-muted: #2B3B22;
+  --accent: #4A6938;
+  --accent-hover: #2F4A22;
+  --on-accent: #F7F3E3;
+  --tint: #DDEAB8;
+  --on-tint: #2E4522;
+  --highlight: #F2C94C;
+  --on-highlight: #1C2A14;
+  --progress-track: #7C9B55;
+  --progress-fill: #F2C94C;
+  --nav-bg: #F7F3E3;
+  --nav-active: #4A6938;
+  --nav-inactive: #4F6340;
+  --error: #B8461F;
+  --on-error: #F7F3E3;
+  --error-bg: #F4C3AE;
+  --on-error-bg: #5E2412;
+  --status-new-bg: #B7CE8E;      --status-new-text: #253320;
+  --status-learning-bg: #DDEAB8; --status-learning-text: #2E4522;
+  --status-repeat-bg: #F6D77E;   --status-repeat-text: #5A3E06;
+  --status-learned-bg: #4A6938;  --status-learned-text: #F7F3E3;
+  --status-hard-bg: #F4C3AE;     --status-hard-text: #7A2A10;
+  --scroll-thumb: #4A6938;
+  --scroll-thumb-hover: #2F4A22;
+  color-scheme: light;
+}
+
+/* ---------- «Классика» (classic) ---------- */
+[data-theme="classic"] {
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-border: #ECECF0;
+  --soft: #F4F4F7;
+  --line: #ECECF0;
+  --text: #111114;
+  --text-muted: #6B6B76;
+  --accent: #2F5BFF;
+  --accent-hover: #1E3FD0;
+  --on-accent: #FFFFFF;
+  --tint: #E8EEFF;
+  --on-tint: #1E3FD0;
+  --highlight: #2F5BFF;
+  --on-highlight: #FFFFFF;
+  --progress-track: #ECECF0;
+  --progress-fill: #2F5BFF;
+  --nav-bg: #FFFFFF;
+  --nav-active: #2F5BFF;
+  --nav-inactive: #6B6B76;
+  --error: #D92D20;
+  --on-error: #FFFFFF;
+  --error-bg: #FDECEA;
+  --on-error-bg: #4A2020;
+  --status-new-bg: #F4F4F7;      --status-new-text: #4A4A55;
+  --status-learning-bg: #E8EEFF; --status-learning-text: #1E3FD0;
+  --status-repeat-bg: #FFF1E6;   --status-repeat-text: #9A3412;
+  --status-learned-bg: #E7F6EC;  --status-learned-text: #11622F;
+  --status-hard-bg: #FDECEA;     --status-hard-text: #9F1D1D;
+  --scroll-thumb: #C9C9D1;
+  --scroll-thumb-hover: #6B6B76;
+  color-scheme: light;
+}

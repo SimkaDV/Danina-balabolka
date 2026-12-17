@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FFFFFF">
+  <!-- content ставит скрипт темы ниже: цвет --bg выбранной темы -->
+  <meta name="theme-color" content="">
   <meta name="description" content="Зубрилка — заучивание иностранных слов">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -14,6 +15,24 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- Тема: сначала её цвета, потом скрипт, который выбирает тему до отрисовки
+       (скрипт ждёт загрузки CSS выше, поэтому может прочитать --bg).
+       Логика совпадает с js/theme.js → applyTheme(). -->
+  <link rel="stylesheet" href="css/themes.css">
+  <script>
+    (function () {
+      var theme = 'forest';
+      try {
+        var saved = localStorage.getItem('zubrilka.theme');
+        if (saved === 'forest' || saved === 'classic') theme = saved;
+      } catch (e) {}
+      var root = document.documentElement;
+      root.setAttribute('data-theme', theme);
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim();
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
