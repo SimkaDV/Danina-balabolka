@@ -564,19 +564,42 @@
 .game--kb .game-foot { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
 
 /* ---------- Итоги (минимальные, полный экран — этап 7) ---------- */
-.results { gap: var(--sp-4); }
-.results-score { align-items: center; text-align: center; gap: var(--sp-1); }
-.results-score__label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
-.results-score__value { font-size: 40px; font-weight: 800; line-height: 1.1; }
-.results-score__note { font-size: 13px; color: var(--text-muted); }
-.results-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; }
-.results-stat { padding: var(--sp-3); border-radius: var(--r-card); background: var(--soft); text-align: center; }
-.results-stat dt { font-size: var(--fs-xs); color: var(--text-muted); }
-.results-stat dd { margin: 2px 0 0; font-size: 22px; font-weight: 800; }
-.results-mistakes { display: flex; flex-direction: column; gap: var(--sp-2); }
+.results { gap: var(--sp-5); }
+.results-score { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); text-align: center; padding-top: var(--sp-3); }
+.results-score__kicker { font-size: 15px; color: var(--text-muted); }
+.results-score__value { margin: 0; font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: var(--text); }
+.results-score__of { font-size: 36px; font-weight: 700; letter-spacing: 0; }
+.results-score__label { font-size: var(--fs-lg); font-weight: 600; }
+.results-score__note { margin: var(--sp-1) 0 0; font-size: 15px; color: var(--text-muted); }
+
+/* Что изменилось: выучено / в «Повторить» / стали трудными — цветами статусов */
+.results-fxs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.results-fx { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--sp-3) var(--sp-2); border-radius: var(--r-card); text-align: center; }
+.results-fx__value { font-size: 24px; font-weight: 800; line-height: 1.2; }
+.results-fx__label { font-size: 13px; line-height: 1.25; }
+.results-fx--learned { background: var(--status-learned-bg); color: var(--status-learned-text); }
+.results-fx--repeat { background: var(--status-repeat-bg); color: var(--status-repeat-text); }
+.results-fx--hard { background: var(--status-hard-bg); color: var(--status-hard-text); }
+
+/* Ошибки */
+.results-mistakes { display: flex; flex-direction: column; }
+.results-mistakes__title { margin: 0 0 6px; font-size: var(--fs-h2); font-weight: 700; display: flex; align-items: center; gap: var(--sp-2); }
+.results-mistakes__count { font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: var(--r-pill); background: var(--soft); color: var(--text); }
 .results-list { list-style: none; margin: 0; padding: 0; }
-.results-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
-.results-row__main { flex: 1; min-width: 0; }
+.results-row { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); padding: var(--sp-3) 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+a.results-row:active { opacity: 0.7; }
+a.results-row:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r-xs); }
+.results-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .results-row__word { font-weight: 700; overflow-wrap: anywhere; }
 .results-row__trans { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
-.results-actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: auto; }
+.results-row__given { font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.results-row__given s { text-decoration-thickness: 1.5px; }
+.results-row__given--dk { font-style: italic; }
+.results-row .badge { flex: none; }
+
+.results-clean { flex-direction: row; align-items: center; gap: var(--sp-3); }
+.results-clean__icon { width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--status-learned-bg); color: var(--status-learned-text); }
+
+.results-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: var(--sp-2); }
+.results-actions__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.results-actions__row .btn { padding: 0 var(--sp-3); }

@@ -5,9 +5,9 @@ import { LANGS } from '../model.js';
 import { WHICH, WHICH_LABELS, filterWords } from '../srs.js';
 import { listLangs, listCategories, plural } from '../dict.js';
 import {
-  MODE, DIRECTION, DEFAULT_GAME_SETTINGS, gameSize, selectWords, createSession,
+  MODE, DIRECTION, DEFAULT_GAME_SETTINGS, gameSize, selectWords,
 } from '../game/session.js';
-import { setSession } from '../game/current.js';
+import { startGame } from '../game/current.js';
 import { h, icon } from './dom.js';
 import { backHead } from './stub.js';
 
@@ -195,19 +195,9 @@ export function render({ navigate }) {
   }
 
   function start() {
-    const all = getState().words;
-    const { picked } = selectWords(all, s, new Date());
+    const { picked } = selectWords(getState().words, s, new Date());
     if (!picked.length) return;
-    const session = createSession(picked, {
-      mode: s.mode,
-      direction: s.direction,
-      pool: all,
-      commit: (w) => update((st) => {
-        const i = st.words.findIndex((x) => x.id === w.id);
-        if (i >= 0) st.words[i] = w;
-      }),
-    });
-    setSession(session);
+    startGame({ words: picked, mode: s.mode, direction: s.direction, settings: { ...s, categories: [...s.categories] } });
     navigate('/game');
   }
 

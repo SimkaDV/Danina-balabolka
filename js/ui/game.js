@@ -5,7 +5,8 @@ import { RESULT } from '../srs.js';
 import { DIR } from '../game/options.js';
 import { MODE } from '../game/session.js';
 import { CHECK } from '../game/check.js';
-import { getSession, clearSession, setResults } from '../game/current.js';
+import { getSession, getSessionSettings, clearSession, setResults } from '../game/current.js';
+import { makeResults } from '../game/results.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
 import { plural } from '../dict.js';
 import { h, icon, confirmDialog } from './dom.js';
@@ -118,7 +119,7 @@ export function render({ navigate }) {
   }
 
   function finish() {
-    setResults(session.summary());
+    setResults(makeResults(session.summary(), { settings: getSessionSettings() }));
     clearSession();
     leaving = true;
     navigate('/results', { replace: true });

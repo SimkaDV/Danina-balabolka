@@ -39,9 +39,9 @@ function stat(label, value) {
   );
 }
 
-function notFound() {
+function notFound(back) {
   return h('div', { class: 'screen__body' },
-    backHead('Слово', '#/dict'),
+    backHead('Слово', back),
     h('div', { class: 'empty' },
       h('div', { class: 'empty__icon' }, icon('book', 28)),
       h('div', { class: 'empty__title' }, 'Слово не найдено'),
@@ -53,7 +53,9 @@ function notFound() {
 
 export function render({ params, navigate }) {
   const id = params.get('id');
-  if (!findWord(id)) return notFound();
+  // Из итогов игры (#/word/<id>?from=results) «назад» ведёт обратно на итоги
+  const back = params.get('from') === 'results' ? '#/results' : '#/dict';
+  if (!findWord(id)) return notFound(back);
 
   const root = h('div', { class: 'screen__body word' });
   let editing = false;
@@ -61,7 +63,7 @@ export function render({ params, navigate }) {
   function draw() {
     const w = findWord(id);
     if (!w) {
-      root.replaceWith(notFound());
+      root.replaceWith(notFound(back));
       return;
     }
     root.replaceChildren(...(editing ? editView(w) : cardView(w)));
@@ -124,7 +126,7 @@ export function render({ params, navigate }) {
     );
 
     return [
-      backHead('Слово', '#/dict'),
+      backHead('Слово', back),
       hero,
       progress,
       hardSwitch,
@@ -160,7 +162,7 @@ export function render({ params, navigate }) {
     const ok = update((s) => { s.words = s.words.filter((x) => x.id !== id); });
     if (!ok) return;
     toast('Слово удалено');
-    navigate('/dict');
+    navigate(back.slice(1));
   }
 
   // ---------- Правка ----------

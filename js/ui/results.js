@@ -1,54 +1,104 @@
-// Итоги игры (#/results). Минимальная версия: полноценный экран — этап 7.
-import { getResults } from '../game/current.js';
+// Итоги игры (#/results): счёт по первой попытке, что изменилось в статусах, список ошибок,
+// «Повторить ошибки», «Ещё раз», «На главную». Логика — js/game/results.js, здесь только DOM.
+// Итоги лежат в sessionStorage (game/current.js): переживают перезагрузку и переход в карточку слова.
+import { getState } from '../store.js';
+import { RESULT } from '../srs.js';
+import { DIR } from '../game/options.js';
+import { getResults, startGame } from '../game/current.js';
+import { scoreNote, retryPlan, againPlan } from '../game/results.js';
 import { plural } from '../dict.js';
-import { h, icon } from './dom.js';
+import { h, icon, toast } from './dom.js';
+import { statusBadge } from './dictionary.js';
 
 export const screenClass = 'screen--results';
 
-const words = (n) => `${n} ${plural(n, ['слово', 'слова', 'слов'])}`;
+function effect(cls, value, label) {
+  return h('li', { class: ['results-fx', cls] },
+    h('span', { class: 'results-fx__value' }, value),
+    h('span', { class: 'results-fx__label' }, label),
+  );
+}
 
-export function render() {
+function mistakeRow(m, current) {
+  const w = current || m; // слово могли изменить в карточке — показываем, как сейчас в словаре
+  const givenLang = m.dir === DIR.FROM_RU ? m.lang : 'ru';
+  const given = m.result === RESULT.DONT_KNOW || m.given == null
+    ? h('span', { class: 'results-row__given results-row__given--dk' }, 'Не знаю')
+    : h('span', { class: 'results-row__given' },
+      'Твой ответ: ', h('s', { lang: givenLang }, m.given));
+  const body = [
+    h('div', { class: 'results-row__main' },
+      h('div', { class: 'results-row__word', lang: w.lang }, w.word),
+      h('div', { class: 'results-row__trans' }, w.translations.join(', ')),
+      given,
+    ),
+    w.hard ? h('span', { class: 'badge badge--hard' }, 'трудное') : statusBadge(w),
+  ];
+  return h('li', null, current
+    ? h('a', { class: 'results-row', href: `#/word/${encodeURIComponent(m.id)}?from=results` }, body)
+    : h('div', { class: 'results-row results-row--gone' }, body));
+}
+
+export function render({ navigate }) {
   const r = getResults();
   if (!r) {
-    return h('div', { class: 'screen__body' },
-      h('div', { class: 'empty' },
-        h('div', { class: 'empty__icon' }, icon('flag', 28)),
-        h('div', { class: 'empty__title' }, 'Итогов пока нет'),
-        h('p', null, 'Сыграй, и здесь появится счёт.'),
-        h('a', { class: 'btn btn--primary', href: '#/game-setup' }, 'К игре'),
-      ),
-    );
+    // Прямой заход или итоги потерялись: на главную
+    queueMicrotask(() => navigate('/', { replace: true }));
+    return h('div', { class: 'screen__body' });
   }
 
-  const stat = (label, n) => h('div', { class: 'results-stat' }, h('dt', null, label), h('dd', null, String(n)));
+  const words = getState().words;
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const retry = retryPlan(r, words);
+
+  function play(plan) {
+    startGame(plan);
+    navigate('/game');
+  }
+
+  function again() {
+    const plan = againPlan(r, getState().words);
+    if (plan) { play(plan); return; }
+    toast('Под эти настройки слов больше нет — выбери другие');
+    navigate('/game-setup');
+  }
+
+  const hardWord = plural(r.becameHard.length, ['стало трудным', 'стали трудными', 'стали трудными']);
+
+  const mistakes = r.mistakes.length
+    ? h('section', { class: 'results-mistakes', 'aria-labelledby': 'results-mistakes-title' },
+      h('h2', { class: 'results-mistakes__title', id: 'results-mistakes-title' },
+        'Ошибки ', h('span', { class: 'results-mistakes__count' }, String(r.mistakes.length))),
+      h('ul', { class: 'results-list' }, r.mistakes.map((m) => mistakeRow(m, byId.get(m.id)))),
+    )
+    : h('div', { class: 'card card--surface results-clean' },
+      h('span', { class: 'results-clean__icon', 'aria-hidden': 'true' }, icon('check', 22, 2.6)),
+      h('div', null,
+        h('div', { class: 'card__title' }, 'Ошибок нет'),
+        h('div', { class: 'card__sub' }, 'Все слова — с первой попытки'),
+      ),
+    );
 
   return h('div', { class: 'screen__body results' },
-    h('div', { class: 'page-head' }, h('h1', null, 'Итоги')),
-    h('div', { class: 'card card--surface card--lg results-score' },
-      h('div', { class: 'results-score__label' }, 'Счёт'),
-      h('div', { class: 'results-score__value' }, `${r.correct} из ${r.total}`),
-      h('div', { class: 'results-score__note' }, 'По первой попытке'),
+    h('header', { class: 'results-score' },
+      h('div', { class: 'results-score__kicker' }, 'Игра окончена'),
+      h('h1', { class: 'results-score__value', 'aria-label': `${r.correct} из ${r.total} верных с первой попытки` },
+        String(r.correct), h('span', { class: 'results-score__of' }, ` из ${r.total}`)),
+      h('div', { class: 'results-score__label', 'aria-hidden': 'true' }, 'верных с первой попытки'),
+      h('p', { class: 'results-score__note' }, scoreNote(r.correct, r.total)),
     ),
-    h('dl', { class: 'results-stats' },
-      stat('Выучено', r.learned.length),
-      stat('В «Повторить»', r.toReview.length),
-      stat('Стали трудными', r.becameHard.length),
+    h('ul', { class: 'results-fxs', 'aria-label': 'Что изменилось за игру' },
+      effect('results-fx--learned', `+${r.learned.length}`, 'выучено'),
+      effect('results-fx--repeat', String(r.toReview.length), 'в «Повторить»'),
+      effect('results-fx--hard', String(r.becameHard.length), hardWord),
     ),
-    r.mistakes.length ? h('section', { class: 'results-mistakes', 'aria-labelledby': 'results-mistakes-title' },
-      h('h2', { id: 'results-mistakes-title' }, `Ошибки · ${words(r.mistakes.length)}`),
-      h('ul', { class: 'results-list' },
-        r.mistakes.map(({ word, result }) => h('li', { class: 'results-row' },
-          h('div', { class: 'results-row__main' },
-            h('div', { class: 'results-row__word', lang: word.lang }, word.word),
-            h('div', { class: 'results-row__trans' }, word.translations.join(', ')),
-          ),
-          result === 'dontknow' ? h('span', { class: 'badge badge--repeat' }, 'не знаю') : null,
-        )),
-      ),
-    ) : null,
+    mistakes,
     h('div', { class: 'results-actions' },
-      h('a', { class: 'btn btn--primary btn--block', href: '#/game-setup' }, 'Ещё игра'),
-      h('a', { class: 'btn btn--ghost btn--block', href: '#/' }, 'На главную'),
+      retry ? h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => play(retry) }, 'Повторить ошибки') : null,
+      h('div', { class: 'results-actions__row' },
+        h('button', { class: ['btn btn--block', !retry && 'btn--primary'], type: 'button', onClick: again }, 'Ещё раз'),
+        h('a', { class: 'btn btn--block', href: '#/' }, 'На главную'),
+      ),
     ),
   );
 }

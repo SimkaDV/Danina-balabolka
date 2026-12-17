@@ -131,7 +131,9 @@ export function createSession(words, {
       if (fx.becameLearned) effects.learned.push(id);
       if (fx.becameReview) effects.toReview.push(id);
       if (fx.becameHard) effects.hard.push(id);
-      if (!correct) mistakes.push({ id, result, input: extra.input ?? null });
+      if (!correct) {
+        mistakes.push({ id, result, dir: entry.dir, input: extra.input ?? null, chosen: extra.chosenText ?? null });
+      }
     }
 
     let returnsIn = null;
@@ -156,7 +158,7 @@ export function createSession(words, {
     if (entry.answered) return entry.answered;
     const opt = card.options[index];
     if (!opt) throw new Error(`session.choose: нет варианта ${index}`);
-    return answer(opt.correct ? RESULT.CORRECT : RESULT.WRONG, { chosen: index });
+    return answer(opt.correct ? RESULT.CORRECT : RESULT.WRONG, { chosen: index, chosenText: opt.text });
   }
 
   /**
@@ -200,11 +202,13 @@ export function createSession(words, {
       answered: firstResult.size,
       correct: correctFirst,
       wrong: firstResult.size - correctFirst,
+      mode,
       direction,
       learned: list(effects.learned),
       toReview: list(effects.toReview),
       becameHard: list(effects.hard),
-      mistakes: mistakes.map(({ id, result, input }) => ({ word: byId.get(id), result, input })),
+      // input — что ввёл игрок (режим ввода), chosen — текст выбранного варианта (режим выбора)
+      mistakes: mistakes.map(({ id, result, dir, input, chosen }) => ({ word: byId.get(id), result, dir, input, chosen })),
       finished: isFinished(),
     };
   }
