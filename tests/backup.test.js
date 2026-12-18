@@ -21,8 +21,8 @@ const state = (words = [], settings = {}, meta = {}) => ({
 });
 
 group('backup: создание', () => {
-  test('имя файла — zubrilka-backup-ГГГГ-ММ-ДД.json по местной дате', () => {
-    assert.equal(backupFileName(NOW), 'zubrilka-backup-2026-12-18.json');
+  test('имя файла — balabolka-backup-ГГГГ-ММ-ДД.json по местной дате', () => {
+    assert.equal(backupFileName(NOW), 'balabolka-backup-2026-12-18.json');
   });
   test('в бэкапе формат, версия, дата, тема, слова с прогрессом и настройки; meta нет', () => {
     const w = mk('dog', { status: STATUS.LEARNED, streak: 3 });

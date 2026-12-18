@@ -73,7 +73,7 @@ export async function run(root) {
   }
 
   const failed = failures.length;
-  document.title = `${failed ? '✗' : '✓'} ${passed}/${tests.length} — тесты Зубрилки`;
+  document.title = `${failed ? '✗' : '✓'} ${passed}/${tests.length} — тесты Балаболки`;
   root.innerHTML = '';
   const summary = document.createElement('div');
   summary.className = `summary ${failed ? 'bad' : 'good'}`;
