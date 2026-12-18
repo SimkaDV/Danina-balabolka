@@ -97,7 +97,7 @@ function render() {
 
   screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
   screenEl.dataset.route = routePath;
-  document.title = path === '/' ? 'Зубрилка' : `${route.title} · Зубрилка`;
+  document.title = path === '/' ? 'Балаболка' : `${route.title} · Балаболка`;
 
   const ctx = { params, navigate };
   try {

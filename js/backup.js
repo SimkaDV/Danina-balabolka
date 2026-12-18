@@ -22,9 +22,9 @@ export const REMINDER_OPTIONS = Object.freeze([3, 7, 14, 30, 0]);
 /** На сколько дней прячется напоминание после «Позже». */
 export const SNOOZE_DAYS = 1;
 
-/** Имя файла: zubrilka-backup-2026-12-18.json (дата — местная). */
+/** Имя файла: balabolka-backup-2026-12-18.json (дата — местная). */
 export function backupFileName(now = new Date()) {
-  return `zubrilka-backup-${dayKey(now)}.json`;
+  return `balabolka-backup-${dayKey(now)}.json`;
 }
 
 /** Собрать бэкап: все слова с прогрессом, настройки, тема. meta (даты бэкапа, persist) не входит. */
@@ -83,19 +83,19 @@ export function parseBackup(text) {
   } catch {
     return fail('Файл повреждён или это не .json — данные не изменены');
   }
-  if (!isObj(data)) return fail('В файле нет слов Зубрилки — данные не изменены');
+  if (!isObj(data)) return fail('В файле нет слов Балаболки — данные не изменены');
 
   if (data.format === LIST_FORMAT) return parseList(data);
 
   // Бэкап: с меткой формата или «сырое» состояние из localStorage (version + words)
   const looksLikeState = data.format == null && Number.isInteger(data.version) && Array.isArray(data.words);
   if (data.format !== BACKUP_FORMAT && !looksLikeState) {
-    return fail('Это не бэкап Зубрилки — данные не изменены');
+    return fail('Это не бэкап Балаболки — данные не изменены');
   }
   if (!Array.isArray(data.words)) return fail('В бэкапе нет списка слов — данные не изменены');
   if (data.version != null && !Number.isInteger(data.version)) return fail('Непонятная версия бэкапа — данные не изменены');
   if (data.version > SCHEMA_VERSION) {
-    return fail('Бэкап сделан в более новой версии Зубрилки. Обнови страницу и попробуй снова');
+    return fail('Бэкап сделан в более новой версии Балаболки. Обнови страницу и попробуй снова');
   }
 
   const good = data.words.filter(validWord);

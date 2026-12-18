@@ -65,7 +65,7 @@ export function installHint({ dismissible = true, onClose } = {}) {
     h('div', { class: 'hint__icon' }, icon('phone', 24)),
     h('div', { class: 'hint__body' },
       h('h2', { class: 'hint__title', id: 'install-hint-title' }, 'Добавь на главный экран'),
-      h('p', { class: 'hint__text' }, 'Так Зубрилка открывается как приложение и надёжнее хранит прогресс.'),
+      h('p', { class: 'hint__text' }, 'Так Балаболка открывается как приложение и надёжнее хранит прогресс.'),
       steps(kind),
       deferredPrompt ? h('button', {
         class: 'btn btn--primary btn--sm hint__action',

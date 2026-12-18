@@ -1,4 +1,4 @@
-# План реализации «Зубрилки»
+# План реализации «Балаболки»
 
 Требования: [CLAUDE.md](../CLAUDE.md). Мокапы: «Лес» https://claude.ai/artifact/Ghe7PL1zKq1JZ6kvvgsmkv, «Классика» https://claude.ai/artifact/FceXWzwwusjQyd6RswBNNr
 

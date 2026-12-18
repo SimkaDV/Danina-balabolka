@@ -71,7 +71,7 @@ function welcome() {
   return h('section', { class: 'card card--lg card--accent home-hero', 'aria-labelledby': 'welcome-title' },
     h('h2', { class: 'home-hero__title', id: 'welcome-title' }, 'Начнём с первых слов'),
     h('p', { class: 'home-hero__text' },
-      'Скопируй промпт, отдай его нейросети вместе со своим списком или фото учебника — и вставь ответ. Зубрилка сама разложит слова по категориям.'),
+      'Скопируй промпт, отдай его нейросети вместе со своим списком или фото учебника — и вставь ответ. Балаболка сама разложит слова по категориям.'),
     h('a', { class: 'btn btn--white btn--block', href: '#/import' }, icon('plus', 20, 2.4), 'Импортировать слова'),
     h('a', { class: 'home-hero__link', href: '#/settings' }, 'Есть бэкап? Загрузи его в Настройках'),
   );
