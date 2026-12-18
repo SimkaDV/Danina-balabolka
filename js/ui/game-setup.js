@@ -14,11 +14,15 @@ import { backHead } from './stub.js';
 export const screenClass = 'screen--setup';
 
 const WHICH_ORDER = [WHICH.DUE, WHICH.NEW, WHICH.REVIEW, WHICH.LEARNING, WHICH.HARD, WHICH.LEARNED, WHICH.ALL];
-const DIRECTIONS = [
-  [DIRECTION.TO_RU, 'ИН → РУ', 'С иностранного на русский'],
-  [DIRECTION.FROM_RU, 'РУ → ИН', 'С русского на иностранный'],
-  [DIRECTION.MIX, 'Микс', 'Направление случайно для каждой карточки'],
-];
+/** Направления; в подписи — код выбранного языка: EN → РУ, РУ → ES. */
+const directions = (code) => {
+  const abbr = (code || 'ИН').toUpperCase();
+  return [
+    [DIRECTION.TO_RU, `${abbr} → РУ`, 'С иностранного на русский'],
+    [DIRECTION.FROM_RU, `РУ → ${abbr}`, 'С русского на иностранный'],
+    [DIRECTION.MIX, 'Микс', 'Направление случайно для каждой карточки'],
+  ];
+};
 const MODES = [
   [MODE.CHOICE, 'Выбор из 4', 'Выбрать правильный вариант из четырёх'],
   [MODE.INPUT, 'Ввод слова', 'Написать ответ самому'],
@@ -106,7 +110,7 @@ export function render({ navigate }) {
     );
 
     const direction = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Направление' },
-      DIRECTIONS.map(([id, label, title]) => pressBtn('', `dir-${id}`, s.direction === id, label,
+      directions(s.lang).map(([id, label, title]) => pressBtn('', `dir-${id}`, s.direction === id, label,
         () => set({ direction: id }, `dir-${id}`), { title })),
     );
 
