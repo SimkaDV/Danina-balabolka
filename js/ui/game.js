@@ -16,6 +16,10 @@ export const screenClass = 'screen--game';
 /** Сколько показываем подсветку верного ответа перед следующей карточкой. */
 const CORRECT_DELAY = 750;
 
+/** Сколько «Не знаю» не нажимается после смены карточки: палец по привычке жмёт
+ *  туда, где только что был «Дальше», и попадает в «Не знаю» следующего слова. */
+const DONT_KNOW_GUARD = 500;
+
 const LANG_SHORT = { en: 'EN', es: 'ES' };
 const LANG_TO = { en: 'английский', es: 'испанский' };
 const LANG_WRITE = { en: 'Напиши по-английски', es: 'Напиши по-испански' };
@@ -58,6 +62,7 @@ export function render({ navigate }) {
   const root = h('div', { class: ['game', inputMode && 'game--input'] });
   let timer = null;
   let leaving = false;
+  let cardShownAt = 0;
 
   const count = h('div', { class: 'game-head__count', 'aria-hidden': 'true' });
   const bar = h('div', { class: 'progress__bar' });
@@ -145,6 +150,7 @@ export function render({ navigate }) {
     clearTimeout(timer);
     if (!session.current()?.answered) return;
     session.next();
+    cardShownAt = performance.now();
     if (session.isFinished()) finish();
     else {
       draw();
@@ -376,6 +382,7 @@ export function render({ navigate }) {
 
   function dontKnow() {
     if (session.current()?.answered) return;
+    if (performance.now() - cardShownAt < DONT_KNOW_GUARD) return;
     afterAnswer(session.dontKnow());
   }
 
