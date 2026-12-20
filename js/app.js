@@ -124,6 +124,15 @@ function start() {
   render();
   // При первом запуске просим браузер не очищать хранилище.
   requestPersistence();
+  registerServiceWorker();
+}
+
+/** Офлайн: service worker кэширует файлы приложения (sw.js). */
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.register('./sw.js').catch((err) => {
+    console.warn('[sw] не удалось зарегистрировать', err);
+  });
 }
 
 start();
