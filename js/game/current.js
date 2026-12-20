@@ -2,7 +2,7 @@
 // Сессия живёт в памяти (перезагрузка страницы возвращает на настройку игры);
 // итоги дублируются в sessionStorage, чтобы экран итогов пережил перезагрузку
 // и переход в карточку слова.
-import { getState, update } from '../store.js';
+import { getState, update, appendJournal } from '../store.js';
 import { createSession } from './session.js';
 import { isValidResults } from './results.js';
 
@@ -31,6 +31,7 @@ export function startGame({ words, mode, direction, settings = null }) {
       const i = st.words.findIndex((x) => x.id === w.id);
       if (i >= 0) st.words[i] = w;
     }),
+    onAnswer: (entry) => appendJournal(entry),
   });
   setSession(s, settings);
   return s;

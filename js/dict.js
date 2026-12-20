@@ -1,7 +1,7 @@
 // Словарь: поиск, фильтры, сортировка, подписи. Чистые функции, без DOM и localStorage.
 // Текущее время всегда передаётся параметром `now`.
 
-import { normalizeText, cleanText, splitList, dupKey, wordKey } from './model.js';
+import { normalizeText, cleanText, splitList, dupKey, wordKey, toIso } from './model.js';
 import { WHICH, filterWords, startOfDay } from './srs.js';
 
 /**
@@ -140,7 +140,7 @@ export function formatDate(date) {
  * Возвращает { ok: true, word } (новый объект) или { ok: false, error, field }.
  * Переводы и категории — строкой через запятую или массивом. Прогресс не меняется.
  */
-export function applyEdit(words, id, fields) {
+export function applyEdit(words, id, fields, now = new Date()) {
   const current = words.find((w) => w.id === id);
   if (!current) return { ok: false, error: 'Слово не найдено', field: null };
   const word = cleanText(fields.word);
@@ -160,6 +160,7 @@ export function applyEdit(words, id, fields) {
       transcription: cleanText(fields.transcription),
       categories: splitList(fields.categories ?? ''),
       example: cleanText(fields.example),
+      updatedAt: toIso(now),
     },
   };
 }
@@ -176,4 +177,34 @@ export function splitForRemoval(words, { lang = '', category = '' } = {}) {
     (hit ? removed : keep).push(w);
   }
   return { keep, removed };
+}
+
+/**
+ * Удалить слова по id и оставить «надгробия» { id, deletedAt }, чтобы при будущей
+ * синхронизации удалённое не воскресало. Исходные массивы не меняются.
+ *   removeWords(state.words, state.tombstones, ids, now) → { words, tombstones, removed }
+ */
+export function removeWords(words, tombstones = [], ids, now = new Date()) {
+  const drop = new Set(ids);
+  const deletedAt = toIso(now);
+  const keep = [];
+  const graves = [];
+  for (const w of words) {
+    if (drop.has(w.id)) graves.push({ id: w.id, deletedAt });
+    else keep.push(w);
+  }
+  return { words: keep, tombstones: mergeTombstones(tombstones, graves), removed: graves.length };
+}
+
+/** Объединить надгробия без повторов по id; при повторе остаётся более поздняя дата. */
+export function mergeTombstones(a = [], b = []) {
+  const byId = new Map();
+  for (const t of [...a, ...b]) {
+    if (!t || typeof t.id !== 'string' || !t.id) continue;
+    const at = toIso(t.deletedAt);
+    if (!at) continue;
+    const prev = byId.get(t.id);
+    if (!prev || prev.deletedAt < at) byId.set(t.id, { id: t.id, deletedAt: at });
+  }
+  return [...byId.values()];
 }

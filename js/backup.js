@@ -3,51 +3,75 @@
 // downloadBackup() и applyBackup() внизу файла.
 //
 // Файл бэкапа:
-//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], settings: {...} }
+//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...],
+//     journal: [{ at, wordId, lang, dir, mode, result, first }], settings: {...} }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
-//   { format: 'balabolka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
+//   { format: 'balabolka-list', version: 2, listId, listVersion, exportedAt,
+//     words: [{ word, translations, transcription, categories, example, lang }] }
+// listId — постоянный id словаря (у обновлений того же словаря он тот же), listVersion — его
+// версия (1, 2, …). Слова из списка запоминают source: { listId, version }, чтобы позже
+// обновлять словарь группы без дублей. Списки версии 1 (без listId) тоже принимаются.
 
-import { SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update } from './store.js';
-import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from './model.js';
+import {
+  SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update, getJournal, replaceJournal,
+} from './store.js';
+import { normalizeEntry, mergeJournals } from './journal.js';
+import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS, newId, normalizeSource } from './model.js';
 import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
+import { mergeTombstones } from './dict.js';
 
 export const BACKUP_FORMAT = 'balabolka-backup';
 export const LIST_FORMAT = 'balabolka-list';
 /** Метки файлов, сделанных до переименования «Зубрилка» → «Балаболка»: такие файлы тоже принимаем. */
 const LEGACY_BACKUP_FORMAT = 'zubrilka-backup';
 const LEGACY_LIST_FORMAT = 'zubrilka-list';
-export const LIST_VERSION = 1;
+export const LIST_VERSION = 2;
 
 /** Варианты частоты напоминания о бэкапе (дни); 0 — не напоминать. */
 export const REMINDER_OPTIONS = Object.freeze([3, 7, 14, 30, 0]);
 /** На сколько дней прячется напоминание после «Позже». */
 export const SNOOZE_DAYS = 1;
 
+/** Имя файла копии повреждённых данных: balabolka-corrupt-2026-12-18.txt. */
+export function corruptFileName(kind = 'state', now = new Date()) {
+  return `balabolka-${kind === 'journal' ? 'journal-corrupt' : 'corrupt'}-${dayKey(now)}.txt`;
+}
+
 /** Имя файла: balabolka-backup-2026-12-18.json (дата — местная). */
 export function backupFileName(now = new Date()) {
   return `balabolka-backup-${dayKey(now)}.json`;
 }
 
-/** Собрать бэкап: все слова с прогрессом, настройки, тема. meta (даты бэкапа, persist) не входит. */
-export function makeBackup(state, theme = null, now = new Date()) {
+/**
+ * Собрать бэкап: все слова с прогрессом, надгробия, журнал ответов, настройки, тема.
+ * meta (даты бэкапа, persist, deviceId) не входит.
+ */
+export function makeBackup(state, theme = null, now = new Date(), journal = []) {
   const out = {
     format: BACKUP_FORMAT,
     version: state.version ?? SCHEMA_VERSION,
     exportedAt: new Date(now).toISOString(),
     words: state.words,
+    tombstones: state.tombstones || [],
+    journal,
     settings: state.settings,
   };
   if (theme) out.theme = theme;
   return out;
 }
 
-/** Список для обмена: слова и категории без прогресса. */
-export function makeShareList(words, now = new Date()) {
+/**
+ * Список для обмена: слова и категории без прогресса.
+ * listId — id словаря (по умолчанию новый), listVersion — его версия (по умолчанию 1).
+ */
+export function makeShareList(words, now = new Date(), { listId = newId(), listVersion = 1 } = {}) {
   return {
     format: LIST_FORMAT,
     version: LIST_VERSION,
+    listId,
+    listVersion,
     exportedAt: new Date(now).toISOString(),
     words: words.map((w) => ({
       word: w.word,
@@ -74,8 +98,9 @@ function validWord(w) {
 /**
  * Разобрать текст файла. Ничего не меняет.
  * Возвращает:
- *   { ok: true, kind: 'backup', words, settings, theme, version, exportedAt, skipped }
- *   { ok: true, kind: 'list', items: [{ lang, items: [...] }], total, skipped }
+ *   { ok: true, kind: 'backup', words, tombstones, journal, settings, theme, version, exportedAt, skipped }
+ *   { ok: true, kind: 'list', groups: [{ lang, items: [...] }], total, skipped, source }
+ *     source — { listId, version } или null (список версии 1)
  *   { ok: false, error } — понятная ошибка для пользователя
  * Бэкап старой версии схемы мигрируется (store.migrate); theme — null, если в файле её нет.
  */
@@ -121,6 +146,8 @@ export function parseBackup(text) {
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
     theme: isTheme(data.theme) ? data.theme : null,
     words,
+    tombstones: mergeTombstones(Array.isArray(data.tombstones) ? data.tombstones : []),
+    journal: mergeJournals([], (Array.isArray(data.journal) ? data.journal : []).map(normalizeEntry).filter(Boolean)),
     settings: pickSettings(migrated.settings),
     skipped,
   };
@@ -163,7 +190,8 @@ function parseList(data) {
   const groups = [...byLang].map(([lang, items]) => ({ lang, items }));
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   if (!total) return fail('В списке нет ни одного целого слова — данные не изменены');
-  return { ok: true, kind: 'list', groups, total, skipped };
+  const source = normalizeSource({ listId: data.listId, version: data.listVersion });
+  return { ok: true, kind: 'list', groups, total, skipped, source };
 }
 
 const time = (iso) => {
@@ -174,17 +202,21 @@ const time = (iso) => {
 /**
  * «Объединить»: новые слова добавляются; для совпадающих (тот же ключ model.wordKey)
  * берётся вариант с более свежей датой повторения (lastReviewedAt), категории объединяются.
- * При равных датах остаётся текущее слово. id остаётся текущий.
- * @returns {{ words, added, updated, kept }}
- *   updated — у скольких совпавших взят вариант из файла, kept — у скольких остался свой.
+ * При равных датах повторения решает более свежий updatedAt, при равных и тех — остаётся
+ * текущее слово. id остаётся текущий. Если слово изменилось (взят вариант из файла или
+ * добавились категории) — updatedAt = now.
+ * @returns {{ words, added, updated, kept, idMap }}
+ *   updated — у скольких совпавших взят вариант из файла, kept — у скольких остался свой,
+ *   idMap — Map(id из файла → id здесь) для совпавших слов с разными id.
  */
-export function mergeBackupWords(current, incoming) {
+export function mergeBackupWords(current, incoming, now = new Date()) {
   const words = current.slice();
   const index = new Map();
   words.forEach((w, i) => index.set(wordKey(w), i));
   let added = 0;
   let updated = 0;
   let kept = 0;
+  const idMap = new Map();
   for (const inc of incoming) {
     const key = wordKey(inc);
     if (!index.has(key)) {
@@ -195,36 +227,56 @@ export function mergeBackupWords(current, incoming) {
     }
     const i = index.get(key);
     const cur = words[i];
-    const fresher = time(inc.lastReviewedAt) > time(cur.lastReviewedAt);
+    if (inc.id && inc.id !== cur.id) idMap.set(inc.id, cur.id);
+    const ti = time(inc.lastReviewedAt);
+    const tc = time(cur.lastReviewedAt);
+    const fresher = ti > tc || (ti === tc && time(inc.updatedAt) > time(cur.updatedAt));
     const base = fresher ? inc : cur;
-    words[i] = { ...base, id: cur.id, categories: mergeLists(cur.categories, inc.categories) };
+    const categories = mergeLists(cur.categories, inc.categories);
+    const changed = fresher || categories.length !== (cur.categories || []).length;
+    words[i] = { ...base, id: cur.id, categories };
+    if (changed) words[i].updatedAt = new Date(now).toISOString();
     if (fresher) updated += 1; else kept += 1;
   }
-  return { words, added, updated, kept };
+  return { words, added, updated, kept, idMap };
 }
 
 /**
  * Новое состояние после загрузки бэкапа. mode: 'merge' | 'replace'.
  * - replace: слова и настройки из файла (недостающие настройки — по умолчанию); meta остаётся своя.
+ *   Слова, которых нет в файле, получают надгробия.
  * - merge: слова объединяются (mergeBackupWords), настройки остаются свои.
- * Возвращает { state, stats }.
+ * Надгробия из файла добавляются к своим в обоих режимах. Пока они только хранятся:
+ * слово, удалённое здесь, из бэкапа возвращается (их учтёт синхронизация).
+ * Журнал: replace — из файла; merge — объединяется со своим (id слов из файла
+ * переводятся на id совпавших слов здесь).
+ * Возвращает { state, stats, journal }.
  */
-export function applyBackupToState(state, parsed, mode) {
+export function applyBackupToState(state, parsed, mode, now = new Date(), journal = []) {
+  const fileGraves = parsed.tombstones || [];
+  const fileJournal = parsed.journal || [];
   if (mode === 'replace') {
+    const incomingIds = new Set(parsed.words.map((w) => w.id));
+    const deletedAt = new Date(now).toISOString();
+    const gone = state.words.filter((w) => !incomingIds.has(w.id)).map((w) => ({ id: w.id, deletedAt }));
     return {
       state: {
         ...state,
         version: SCHEMA_VERSION,
         words: parsed.words.slice(),
+        tombstones: mergeTombstones(state.tombstones, [...fileGraves, ...gone])
+          .filter((t) => !incomingIds.has(t.id)),
         settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
       },
       stats: { added: parsed.words.length, updated: 0, kept: 0, removed: state.words.length },
+      journal: fileJournal.slice(),
     };
   }
-  const r = mergeBackupWords(state.words, parsed.words);
+  const r = mergeBackupWords(state.words, parsed.words, now);
   return {
-    state: { ...state, words: r.words },
+    state: { ...state, words: r.words, tombstones: mergeTombstones(state.tombstones, fileGraves) },
     stats: { added: r.added, updated: r.updated, kept: r.kept, removed: 0 },
+    journal: mergeJournals(journal, fileJournal, r.idMap),
   };
 }
 
@@ -234,7 +286,7 @@ export function applyListToWords(words, parsed, now = new Date()) {
   let added = 0;
   let updated = 0;
   for (const g of parsed.groups) {
-    const r = mergeImport(out, g.items, { lang: g.lang, now });
+    const r = mergeImport(out, g.items, { lang: g.lang, now, source: parsed.source || null });
     out = r.words;
     added += r.added;
     updated += r.updated;
@@ -283,7 +335,7 @@ export function backupReminder(state, now = new Date()) {
 /** Скачать бэкап (Blob + ссылка) и запомнить дату. Возвращает имя файла. */
 export function downloadBackup(now = new Date()) {
   const state = getState();
-  const data = makeBackup(state, getTheme(), now);
+  const data = makeBackup(state, getTheme(), now, getJournal());
   const name = backupFileName(now);
   downloadJson(data, name);
   update((s) => {
@@ -295,7 +347,12 @@ export function downloadBackup(now = new Date()) {
 
 /** Скачать объект как .json. */
 export function downloadJson(data, name) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  downloadText(JSON.stringify(data, null, 2), name, 'application/json');
+}
+
+/** Скачать текст файлом (например, копию повреждённых данных — она может не быть JSON). */
+export function downloadText(text, name, type = 'text/plain') {
+  const blob = new Blob([text], { type: `${type};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -322,12 +379,14 @@ export function applyBackup(parsed, mode) {
     });
     return stats;
   }
-  const { state: next, stats } = applyBackupToState(getState(), parsed, mode);
+  const { state: next, stats, journal } = applyBackupToState(getState(), parsed, mode, new Date(), getJournal());
   update((s) => {
     s.version = next.version;
     s.words = next.words;
+    s.tombstones = next.tombstones;
     s.settings = next.settings;
   });
+  replaceJournal(journal);
   if (parsed.theme) setTheme(parsed.theme);
   return { kind: 'backup', ...stats, theme: parsed.theme };
 }

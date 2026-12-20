@@ -59,7 +59,7 @@ export function applyAnswer(word, result, now = new Date()) {
   }
   const at = toDate(now);
   const iso = at.toISOString();
-  const w = { ...word, lastReviewedAt: iso };
+  const w = { ...word, lastReviewedAt: iso, updatedAt: iso };
 
   if (result === RESULT.CORRECT) {
     const today = dayKey(at);
@@ -179,9 +179,10 @@ export function filterWords(words, { lang, which = WHICH.ALL, categories } = {},
  * Сбросить прогресс слова: снова «Новое», без метки «трудное», счётчики и даты повторения — с нуля.
  * Само слово, переводы, категории и дата добавления остаются. Возвращает НОВЫЙ объект.
  */
-export function resetProgress(word) {
+export function resetProgress(word, now = new Date()) {
   return {
     ...word,
+    updatedAt: toDate(now).toISOString(),
     status: STATUS.NEW,
     hard: false,
     lastReviewedAt: null,

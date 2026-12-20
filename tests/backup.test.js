@@ -265,3 +265,93 @@ group('сброс прогресса и удаление слов', () => {
     assert.deepEqual(r.keep.map((w) => w.word), ['bread', 'perro']);
   });
 });
+
+group('backup: схема 3 (updatedAt, надгробия)', () => {
+  const grave = (id, at = daysAgo(2)) => ({ id, deletedAt: at });
+  test('надгробия входят в бэкап и читаются обратно', () => {
+    const s = { ...state([mk('dog')]), tombstones: [grave('gone')] };
+    const b = makeBackup(s, null, NOW);
+    assert.deepEqual(b.tombstones, [grave('gone')]);
+    const p = parseBackup(JSON.stringify(b));
+    assert.deepEqual(p.tombstones, [grave('gone')]);
+  });
+  test('бэкап без надгробий (схема 2) → пустой список, слова получают updatedAt', () => {
+    const p = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 2, words: [{ id: 'a', word: 'dog', translations: ['собака'], lang: 'en', addedAt: daysAgo(3) }] }));
+    assert.ok(p.ok);
+    assert.deepEqual(p.tombstones, []);
+    assert.equal(p.words[0].updatedAt, daysAgo(3));
+    assert.equal(p.words[0].source, null);
+  });
+  test('бэкап новее приложения не принимается', () => {
+    const p = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: SCHEMA_VERSION + 1, words: [] }));
+    assert.notOk(p.ok);
+  });
+  test('при равной дате повторения решает более свежий updatedAt', () => {
+    const cur = mk('dog', { id: 'mine', lastReviewedAt: daysAgo(2), updatedAt: daysAgo(2), example: 'old' });
+    const inc = mk('dog', { id: 'theirs', lastReviewedAt: daysAgo(2), updatedAt: daysAgo(1), example: 'new' });
+    const r = mergeBackupWords([cur], [inc], NOW);
+    assert.equal(r.words[0].example, 'new');
+    assert.equal(r.words[0].id, 'mine');
+    assert.equal(r.updated, 1);
+    assert.equal(r.words[0].updatedAt, NOW.toISOString(), 'изменилось — updatedAt = now');
+    assert.equal(r.idMap.get('theirs'), 'mine');
+  });
+  test('ничего не изменилось — updatedAt свой', () => {
+    const cur = mk('dog', { lastReviewedAt: daysAgo(1), updatedAt: daysAgo(1) });
+    const inc = mk('dog', { lastReviewedAt: daysAgo(3), updatedAt: daysAgo(3) });
+    const r = mergeBackupWords([cur], [inc], NOW);
+    assert.equal(r.words[0].updatedAt, daysAgo(1));
+  });
+  test('«Заменить всё»: слова, которых нет в файле, получают надгробия', () => {
+    const keep = mk('dog', { id: 'k' });
+    const drop = mk('cat', { id: 'd' });
+    const s = { ...state([keep, drop]), tombstones: [grave('old')] };
+    const parsed = { words: [keep], tombstones: [grave('file')], settings: {} };
+    const r = applyBackupToState(s, parsed, 'replace', NOW);
+    const ids = r.state.tombstones.map((t) => t.id).sort();
+    assert.deepEqual(ids, ['d', 'file', 'old']);
+    assert.equal(r.state.tombstones.find((t) => t.id === 'd').deletedAt, NOW.toISOString());
+  });
+  test('«Объединить»: надгробия из файла добавляются, но слово, удалённое здесь, возвращается', () => {
+    const s = { ...state([]), tombstones: [grave('x')] };
+    const parsed = { words: [mk('dog', { id: 'x' })], tombstones: [grave('y')], settings: {} };
+    const r = applyBackupToState(s, parsed, 'merge', NOW);
+    assert.equal(r.state.words.length, 1);
+    assert.deepEqual(r.state.tombstones.map((t) => t.id).sort(), ['x', 'y']);
+  });
+});
+
+group('backup: список для обмена как словарь (listId)', () => {
+  test('makeShareList: listId и listVersion, версия формата 2', () => {
+    const l = makeShareList([mk('dog')], NOW, { listId: 'L1', listVersion: 3 });
+    assert.equal(l.version, 2);
+    assert.equal(l.listId, 'L1');
+    assert.equal(l.listVersion, 3);
+    const auto = makeShareList([mk('dog')], NOW);
+    assert.ok(typeof auto.listId === 'string' && auto.listId.length > 5);
+    assert.equal(auto.listVersion, 1);
+    assert.equal(auto.words[0].source, undefined, 'source в список не попадает');
+  });
+  test('новые слова из списка запоминают source', () => {
+    const p = parseBackup(JSON.stringify(makeShareList([mk('dog'), mk('perro', {}, 'es')], NOW, { listId: 'L1', listVersion: 2 })));
+    assert.deepEqual(p.source, { listId: 'L1', version: 2 });
+    const r = applyListToWords([], p, NOW);
+    assert.equal(r.added, 2);
+    assert.deepEqual(r.words.map((w) => w.source), [{ listId: 'L1', version: 2 }, { listId: 'L1', version: 2 }]);
+  });
+  test('обновление словаря: у слова из того же списка версия растёт, дублей нет; чужие слова не трогаем', () => {
+    const v1 = applyListToWords([mk('cat')], parseBackup(JSON.stringify(makeShareList([mk('dog')], NOW, { listId: 'L1', listVersion: 1 }))), NOW).words;
+    const v2 = applyListToWords(v1, parseBackup(JSON.stringify(makeShareList([mk('dog'), mk('cat')], NOW, { listId: 'L1', listVersion: 2 }))), NOW);
+    assert.equal(v2.words.length, 2);
+    assert.equal(v2.added, 0);
+    const byWord = Object.fromEntries(v2.words.map((w) => [w.word, w.source]));
+    assert.deepEqual(byWord.dog, { listId: 'L1', version: 2 });
+    assert.equal(byWord.cat, null, 'своё слово не становится словом из списка');
+  });
+  test('список версии 1 без listId: source = null', () => {
+    const p = parseBackup(JSON.stringify({ format: LIST_FORMAT, version: 1, words: [{ word: 'dog', translations: ['собака'], lang: 'en' }] }));
+    assert.ok(p.ok);
+    assert.equal(p.source, null);
+    assert.equal(applyListToWords([], p, NOW).words[0].source, null);
+  });
+});

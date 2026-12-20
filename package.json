@@ -1,0 +1,9 @@
+{
+  "name": "balabolka",
+  "private": true,
+  "type": "module",
+  "description": "Без сборки и зависимостей. Файл нужен только для запуска тестов в Node.",
+  "scripts": {
+    "test": "node tests/node.mjs"
+  }
+}

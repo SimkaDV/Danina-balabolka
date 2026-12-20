@@ -3,7 +3,7 @@
 // Чистые функции, без DOM и localStorage.
 
 import {
-  cleanText, normalizeText, dupKey, wordKey, splitList, mergeLists, createWord,
+  cleanText, normalizeText, dupKey, wordKey, splitList, mergeLists, createWord, toIso, normalizeSource,
 } from './model.js';
 
 /** Промпт для нейросети: просит выдать слова строго в нашем формате. */
@@ -194,10 +194,13 @@ export function previewImport(existingWords, items, lang) {
  * перевод заменяется новым, категории добавляются, пустые транскрипция/пример
  * дополняются; статус, счётчики и даты не трогаем.
  * Общая категория (строка, можно несколько через запятую) добавляется ко всем словам импорта.
+ * source ({ listId, version } — слова из списка для обмена): новые слова получают его;
+ * у дубля из того же списка обновляется версия, слова из других источников не трогаем.
  * @returns {{ words: object[], added: number, updated: number }}
  */
-export function mergeImport(existingWords, items, { lang, category = '', now = new Date() } = {}) {
+export function mergeImport(existingWords, items, { lang, category = '', now = new Date(), source = null } = {}) {
   const common = splitList(category);
+  const src = normalizeSource(source);
   const words = existingWords.slice();
   const index = new Map();
   words.forEach((w, i) => index.set(wordKey(w), i));
@@ -216,10 +219,12 @@ export function mergeImport(existingWords, items, { lang, category = '', now = n
         categories: mergeLists(old.categories, categories),
         transcription: old.transcription || it.transcription || '',
         example: old.example || it.example || '',
+        updatedAt: toIso(now),
       };
+      if (src && old.source?.listId === src.listId) words[i].source = { ...src };
       updated += 1;
     } else {
-      const w = createWord({ ...it, categories, lang }, now);
+      const w = createWord({ ...it, categories, lang, source: src }, now);
       index.set(key, words.length);
       words.push(w);
       added += 1;
