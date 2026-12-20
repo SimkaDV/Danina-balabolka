@@ -54,10 +54,12 @@ export const assert = {
   },
 };
 
-/** Запустить все тесты и нарисовать отчёт в `root`. Возвращает { passed, failed }. */
-export async function run(root) {
+/**
+ * Прогнать все тесты без DOM. log: true — печатать каждый результат в консоль (Node / CI).
+ * Возвращает { passed, failed, total, rows }.
+ */
+export async function runAll({ log = false } = {}) {
   let passed = 0;
-  const failures = [];
   const rows = [];
   for (const t of tests) {
     const title = t.group ? `${t.group} › ${t.name}` : t.name;
@@ -65,14 +67,20 @@ export async function run(root) {
       await t.fn();
       passed += 1;
       rows.push({ ok: true, title });
+      if (log) console.log(`✓ ${title}`);
     } catch (err) {
-      failures.push({ title, err });
       rows.push({ ok: false, title, err });
-      console.error(`✗ ${title}\n`, err);
+      console.error(`✗ ${title}\n`, log ? (err?.stack || err) : err);
     }
   }
+  const failed = rows.length - passed;
+  if (log) console.log(`\n${failed ? `Провалено: ${failed} из ${rows.length}` : `Все тесты пройдены: ${passed} из ${rows.length}`}`);
+  return { passed, failed, total: rows.length, rows };
+}
 
-  const failed = failures.length;
+/** Запустить все тесты и нарисовать отчёт в `root`. Возвращает { passed, failed }. */
+export async function run(root) {
+  const { passed, failed, rows } = await runAll();
   document.title = `${failed ? '✗' : '✓'} ${passed}/${tests.length} — тесты Балаболки`;
   root.innerHTML = '';
   const summary = document.createElement('div');
