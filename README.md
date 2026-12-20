@@ -21,4 +21,4 @@
 Балаболка напомнит, если бэкапа не было 7+ дней.
 
 ## Для разработки
-Статичный сайт без сборки. Локально: `python3 -m http.server`, затем http://localhost:8000. Тесты: http://localhost:8000/tests/. Подробности — в [CLAUDE.md](CLAUDE.md) и [docs/PLAN.md](docs/PLAN.md).
+Статичный сайт без сборки. Локально: `python3 -m http.server`, затем http://localhost:8000. Тесты: http://localhost:8000/tests/ или `node tests/node.mjs` (их же гоняет CI на каждый PR). Подробности — в [CLAUDE.md](CLAUDE.md) и [docs/PLAN.md](docs/PLAN.md).

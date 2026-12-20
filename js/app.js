@@ -1,5 +1,5 @@
 // Точка входа: загрузка данных, hash-роутер, нижнее меню.
-import { load, requestPersistence, watchOtherTabs } from './store.js';
+import { init, requestPersistence, watchOtherTabs } from './store.js';
 import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 
@@ -131,8 +131,8 @@ function onExternalChange() {
   render({ keepScroll: true });
 }
 
-function start() {
-  load();
+async function start() {
+  await init();
   watchOtherTabs();
   window.addEventListener('store:external', onExternalChange);
   // Тему выбрали в другой вкладке — применяем и здесь.

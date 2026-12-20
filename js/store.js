@@ -94,6 +94,16 @@ let state = null;
 let lastRaw = null; // строка, которую мы последней прочитали или записали (чтобы заметить чужую запись)
 const listeners = new Set();
 
+/**
+ * Точка входа приложения: дождаться загрузки данных. Сейчас данные в localStorage и читаются
+ * сразу, но приложение уже ждёт Promise — при переезде на IndexedDB поменяется только
+ * этот модуль: init() прочитает базу в память, а getState() / update() останутся
+ * синхронными (запись в базу — в фоне). Журнал — через getJournal / appendJournal.
+ */
+export async function init() {
+  return load();
+}
+
 /** Загрузить состояние из localStorage (один раз при старте). */
 export function load() {
   let raw = null;

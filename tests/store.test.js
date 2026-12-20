@@ -1,6 +1,6 @@
 import { group, test, assert } from './runner.js';
 import {
-  migrate, load, SCHEMA_VERSION, update, getState, subscribe, watchOtherTabs, getCorrupt, clearCorrupt,
+  migrate, load, init, SCHEMA_VERSION, update, getState, subscribe, watchOtherTabs, getCorrupt, clearCorrupt,
 } from '../js/store.js';
 import { getTheme, setTheme, THEME_KEY, LEGACY_THEME_KEY } from '../js/theme.js';
 
@@ -200,5 +200,14 @@ group('store: повреждённые данные', () => {
       clearCorrupt();
       assert.equal(localStorage.getItem('zubrilka:corrupt'), null);
     });
+  });
+});
+
+group('store: подготовка к асинхронному хранилищу', () => {
+  test('init() возвращает Promise с состоянием', async () => {
+    const p = init();
+    assert.ok(p instanceof Promise);
+    const s = await p;
+    assert.equal(s, getState());
   });
 });
