@@ -1,11 +1,11 @@
 // Настройки (#/settings): данные и бэкап, загрузка файла, учёба, оформление, сброс и удаление.
-import { getState, update, storageEstimate } from '../store.js';
+import { getState, update, storageEstimate, getCorrupt, clearCorrupt } from '../store.js';
 import { LANGS } from '../model.js';
 import { resetProgress } from '../srs.js';
 import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay, formatDate } from '../dict.js';
 import { decodeBytes } from '../importer.js';
 import {
-  REMINDER_OPTIONS, parseBackup, applyBackup, downloadBackup, listLangNames,
+  REMINDER_OPTIONS, parseBackup, applyBackup, downloadBackup, listLangNames, downloadText, corruptFileName,
 } from '../backup.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
 import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
@@ -99,6 +99,50 @@ function formatBytes(n) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0).replace('.', ',')} КБ`;
   if (n < 1024 ** 3) return `${Math.round(n / 1024 / 1024)} МБ`;
   return `${(n / 1024 ** 3).toFixed(1).replace('.', ',')} ГБ`;
+}
+
+// ---------- Повреждённые данные ----------
+/** Карточка, если при запуске не удалось прочитать данные: их копия отложена — дать скачать. */
+function corruptNotice(redraw) {
+  const copies = getCorrupt();
+  if (!copies.length) return null;
+  const onlyJournal = copies.every((c) => c.kind === 'journal');
+  const size = formatBytes(copies.reduce((n, c) => n + c.bytes, 0));
+  return h('section', { class: 'notice', 'aria-labelledby': 'corrupt-title' },
+    h('div', { class: 'notice__icon' }, icon('flag', 22, 2.2)),
+    h('div', { class: 'notice__body' },
+      h('h2', { class: 'notice__title', id: 'corrupt-title' }, 'Найдена повреждённая копия данных'),
+      h('p', { class: 'notice__text' }, onlyJournal
+        ? `Не удалось прочитать журнал ответов, поэтому он начат заново. Слова и прогресс в порядке. Старый журнал (${size}) сохранён — скачай его, если хочешь попробовать восстановить.`
+        : `При запуске не удалось прочитать сохранённые слова, поэтому Балаболка начала с пустого словаря. Испорченные данные (${size}) сохранены — скачай их файлом: из них можно попробовать что-то восстановить. Если есть бэкап, загрузи его ниже.`),
+      h('div', { class: 'notice__actions' },
+        h('button', {
+          class: 'btn btn--primary btn--sm',
+          type: 'button',
+          onClick: () => {
+            for (const c of copies) downloadText(c.raw, corruptFileName(c.kind));
+            toast('Файл с копией скачан', { type: 'success' });
+          },
+        }, icon('download', 18, 2.2), 'Скачать файл'),
+        h('button', {
+          class: 'btn btn--ghost btn--sm',
+          type: 'button',
+          onClick: async () => {
+            const ok = await confirmDialog({
+              title: 'Удалить копию?',
+              text: 'Повреждённая копия удалится насовсем. Сначала лучше скачать её файлом.',
+              ok: 'Удалить',
+              danger: true,
+            });
+            if (!ok) return;
+            clearCorrupt();
+            toast('Копия удалена');
+            redraw();
+          },
+        }, 'Удалить копию'),
+      ),
+    ),
+  );
 }
 
 // ---------- Данные ----------
@@ -403,6 +447,7 @@ export function render() {
     const hint = installHint({ dismissible: false });
     mount(root, 
       h('div', { class: 'page-head' }, h('h1', null, 'Настройки')),
+      corruptNotice(draw),
       dataSection(draw),
       loadSection(draw),
       studySection(),

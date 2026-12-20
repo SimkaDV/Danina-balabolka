@@ -1,5 +1,6 @@
 // Точка входа: загрузка данных, hash-роутер, нижнее меню.
-import { load, requestPersistence } from './store.js';
+import { load, requestPersistence, watchOtherTabs } from './store.js';
+import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 
 import * as home from './ui/home.js';
@@ -71,7 +72,8 @@ function renderTabbar(activeTab) {
 
 let cleanup = null;
 
-function render() {
+function render({ keepScroll = false } = {}) {
+  const scrollY = window.scrollY;
   const { path, params } = parseHash();
   // Маршрут с параметром в пути: '/word/<id>' → ROUTES['/word'], params.id
   const m = path.match(/^(\/[^/]+)\/(.+)$/);
@@ -112,11 +114,31 @@ function render() {
       h('a', { class: 'btn btn--primary', href: '#/' }, 'На главную'),
     ));
   }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, keepScroll ? scrollY : 0);
+}
+
+/**
+ * Экраны, которые можно спокойно перерисовать, когда данные поменялись в другой вкладке.
+ * Игру, импорт, итоги и карточку слова (там может быть недописанная правка) не трогаем:
+ * их данные подхватятся при следующем переходе.
+ */
+const REDRAW_ON_EXTERNAL = new Set(['/', '/dict', '/settings', '/game-setup', '/export']);
+
+function onExternalChange() {
+  const { path } = parseHash();
+  if (!REDRAW_ON_EXTERNAL.has(path)) return;
+  if (document.querySelector('.modal')) return; // открыт диалог или шторка — не мешаем
+  render({ keepScroll: true });
 }
 
 function start() {
   load();
+  watchOtherTabs();
+  window.addEventListener('store:external', onExternalChange);
+  // Тему выбрали в другой вкладке — применяем и здесь.
+  window.addEventListener('storage', (e) => {
+    if (e.key === THEME_KEY) applyTheme(getTheme());
+  });
   window.addEventListener('store:error', () => {
     toast('Не удалось сохранить данные: в браузере закончилось место', { type: 'error', duration: 5000 });
   });

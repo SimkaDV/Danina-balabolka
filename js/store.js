@@ -9,6 +9,8 @@ import { encodeJournal, decodeJournal, normalizeEntry } from './journal.js';
 
 const STORAGE_KEY = 'balabolka:v1';
 const CORRUPT_KEY = 'balabolka:corrupt';
+/** Так назывался ключ копии повреждённых данных до переименования. */
+const LEGACY_CORRUPT_KEY = 'zubrilka:corrupt';
 /** Журнал ответов — отдельно от слов (только дописывается; первым переедет в IndexedDB). */
 export const JOURNAL_KEY = 'balabolka:journal';
 const JOURNAL_CORRUPT_KEY = 'balabolka:journal-corrupt';
@@ -89,6 +91,7 @@ function normalize(state) {
 }
 
 let state = null;
+let lastRaw = null; // строка, которую мы последней прочитали или записали (чтобы заметить чужую запись)
 const listeners = new Set();
 
 /** Загрузить состояние из localStorage (один раз при старте). */
@@ -110,6 +113,7 @@ export function load() {
     save();
     return state;
   }
+  if (!fromLegacy) lastRaw = raw;
 
   try {
     state = migrate(JSON.parse(raw));
@@ -138,7 +142,9 @@ export function getState() {
  */
 export function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const raw = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, raw);
+    lastRaw = raw;
     return true;
   } catch (err) {
     console.error('[store] ошибка сохранения', err);
@@ -152,11 +158,73 @@ export function save() {
  *   update((s) => { s.settings.newPerGame = 20; })
  */
 export function update(mutator) {
+  syncFromStorage();
   const s = getState();
   mutator(s);
   const ok = save();
   listeners.forEach((fn) => fn(s));
   return ok;
+}
+
+/**
+ * Несколько вкладок: если другая вкладка успела записать свои данные, перечитать их,
+ * чтобы следующее изменение легло поверх, а не затёрло чужое. Возвращает true, если перечитали.
+ */
+export function syncFromStorage() {
+  if (!state) return false;
+  let raw;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch { return false; }
+  if (raw == null || raw === lastRaw) return false;
+  try {
+    state = migrate(JSON.parse(raw));
+    lastRaw = raw;
+    return true;
+  } catch (err) {
+    // Чужая запись не читается — остаёмся со своими данными (их и сохраним).
+    console.error('[store] не удалось прочитать данные другой вкладки', err);
+    return false;
+  }
+}
+
+/**
+ * Слушать изменения из других вкладок (событие storage). Подписчики получают новое
+ * состояние, на window приходит 'store:external' — экран может перерисоваться.
+ * Возвращает функцию отписки.
+ */
+export function watchOtherTabs() {
+  const onStorage = (e) => {
+    if (e.storageArea && e.storageArea !== localStorage) return;
+    if (e.key !== STORAGE_KEY && e.key !== JOURNAL_KEY && e.key !== null) return;
+    const changed = e.key === JOURNAL_KEY || syncFromStorage();
+    if (!changed) return;
+    if (e.key !== JOURNAL_KEY) listeners.forEach((fn) => fn(state));
+    window.dispatchEvent(new CustomEvent('store:external', { detail: { key: e.key } }));
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
+// ---------- Повреждённые данные ----------
+
+/**
+ * Копии данных, которые не удалось прочитать (пустой массив — их нет).
+ * [{ key, raw, kind: 'state' | 'journal', bytes }]
+ */
+export function getCorrupt() {
+  const out = [];
+  for (const [key, kind] of [[CORRUPT_KEY, 'state'], [LEGACY_CORRUPT_KEY, 'state'], [JOURNAL_CORRUPT_KEY, 'journal']]) {
+    let raw = null;
+    try { raw = localStorage.getItem(key); } catch { break; }
+    if (raw != null) out.push({ key, raw, kind, bytes: new Blob([raw]).size });
+  }
+  return out;
+}
+
+/** Удалить отложенные копии повреждённых данных. */
+export function clearCorrupt() {
+  for (const key of [CORRUPT_KEY, LEGACY_CORRUPT_KEY, JOURNAL_CORRUPT_KEY]) {
+    try { localStorage.removeItem(key); } catch { /* недоступно */ }
+  }
 }
 
 /** Подписка на изменения. Возвращает функцию отписки. */
@@ -197,7 +265,7 @@ export async function requestPersistence() {
 
 /** Оценка занятого места (для экрана настроек). */
 export async function storageEstimate() {
-  const bytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+  const bytes = new Blob([(localStorage.getItem(STORAGE_KEY) || '') + (localStorage.getItem(JOURNAL_KEY) || '')]).size;
   let quota = null;
   let persisted = null;
   try {

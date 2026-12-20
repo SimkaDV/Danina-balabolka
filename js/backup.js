@@ -34,6 +34,11 @@ export const REMINDER_OPTIONS = Object.freeze([3, 7, 14, 30, 0]);
 /** На сколько дней прячется напоминание после «Позже». */
 export const SNOOZE_DAYS = 1;
 
+/** Имя файла копии повреждённых данных: balabolka-corrupt-2026-12-18.txt. */
+export function corruptFileName(kind = 'state', now = new Date()) {
+  return `balabolka-${kind === 'journal' ? 'journal-corrupt' : 'corrupt'}-${dayKey(now)}.txt`;
+}
+
 /** Имя файла: balabolka-backup-2026-12-18.json (дата — местная). */
 export function backupFileName(now = new Date()) {
   return `balabolka-backup-${dayKey(now)}.json`;
@@ -342,7 +347,12 @@ export function downloadBackup(now = new Date()) {
 
 /** Скачать объект как .json. */
 export function downloadJson(data, name) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  downloadText(JSON.stringify(data, null, 2), name, 'application/json');
+}
+
+/** Скачать текст файлом (например, копию повреждённых данных — она может не быть JSON). */
+export function downloadText(text, name, type = 'text/plain') {
+  const blob = new Blob([text], { type: `${type};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
