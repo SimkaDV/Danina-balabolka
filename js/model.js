@@ -1,6 +1,8 @@
 // Модель слова: создание, нормализация строк, ключ дубля, разбор переводов.
 // Чистые функции, без DOM и localStorage.
 
+import { LANG_REGISTRY } from './langs.js';
+
 /** Статусы слова. «Трудное» — не статус, а отдельная метка `hard`. */
 export const STATUS = Object.freeze({
   NEW: 'new',           // Новое — ещё не было в игре
@@ -16,11 +18,10 @@ export const STATUS_LABELS = Object.freeze({
   learned: 'Выучено',
 });
 
-/** Языки (пока два, позже — остальные языки РУДН). */
-export const LANGS = Object.freeze({
-  en: 'Английский',
-  es: 'Испанский',
-});
+/** Названия языков { code: 'Английский' } — из реестра js/langs.js. */
+export const LANGS = Object.freeze(Object.fromEntries(
+  Object.values(LANG_REGISTRY).map((l) => [l.code, l.name]),
+));
 
 /** Сжать пробелы и обрезать края; регистр и буквы не трогаем (для отображения). */
 export function cleanText(s) {

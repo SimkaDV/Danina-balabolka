@@ -10,12 +10,14 @@
 //   (в том числе ¿ ¡ в начале и . ! ? в конце).
 // - ИН → РУ: засчитывается любой из переводов. РУ → ИН: проверяется иностранное слово.
 //   Пояснение в скобках необязательно: «брать (с собой)» засчитывает и «брать».
-// - Испанский без ударений (á é í ó ú ü, ñ → n) — 'accent': засчитано, показываем правильное.
-// - Опечатка: расстояние Дамерау — Левенштейна ≤ 1 и правильный вариант длиннее 4 символов —
-//   'typo': засчитано с подсказкой правильного написания.
+// - Мягкое сравнение языка (langs.js → fold; у испанского — без ударений, ñ → n) — 'accent':
+//   засчитано, показываем правильное. Только для ответа на иностранном языке (РУ → ИН).
+// - Опечатка: расстояние Дамерау — Левенштейна ≤ 1 и правильный вариант не короче
+//   typoMinLength языка (en, es — 5) — 'typo': засчитано с подсказкой правильного написания.
 // Строки сравниваются целиком, поэтому то же годится и для ответов из нескольких слов.
 
 import { DIR } from './options.js';
+import { getLang, stripSpanish, spanishMissedMarks } from '../langs.js';
 
 export const CHECK = Object.freeze({
   CORRECT: 'correct',
@@ -24,7 +26,7 @@ export const CHECK = Object.freeze({
   WRONG: 'wrong',
 });
 
-/** Опечатка засчитывается, только если правильный вариант длиннее стольких символов. */
+/** Порог опечатки по умолчанию (у каждого языка свой — langs.js → typoMinLength). */
 export const TYPO_MIN_LENGTH = 5;
 
 /** Засчитано ли как верный ответ (для статусов слова). */
@@ -44,28 +46,11 @@ export function normalizeAnswer(s) {
     .trim();
 }
 
-/** Убрать испанские диакритики: á é í ó ú ü → a e i o u u, ñ → n. Кириллицу не трогает. */
-export function stripAccents(s) {
-  return String(s ?? '').replace(/[áéíóúüñ]/g, (c) => 'aeiouun'['áéíóúüñ'.indexOf(c)]);
-}
+/** Убрать испанские диакритики — для обратной совместимости; правило живёт в реестре языков. */
+export const stripAccents = stripSpanish;
 
-/**
- * Какие диакритики пропущены в ответе (строки равны после stripAccents):
- * 'stress' — только ударения (á é í ó ú), 'letters' — только буквы ñ / ü, 'both' — и то и другое.
- */
-export function missedMarks(expected, answer) {
-  const e = [...String(expected)];
-  const a = [...String(answer)];
-  let stress = false;
-  let letters = false;
-  e.forEach((c, i) => {
-    if (c === a[i]) return;
-    if (c === 'ñ' || c === 'ü') letters = true;
-    else if ('áéíóú'.includes(c)) stress = true;
-  });
-  if (stress && letters) return 'both';
-  return letters ? 'letters' : 'stress';
-}
+/** Что пропущено в испанском ответе ('stress' | 'letters' | 'both'). См. langs.js. */
+export const missedMarks = spanishMissedMarks;
 
 /** Расстояние Дамерау — Левенштейна (оптимальное выравнивание строк). */
 export function damerauLevenshtein(a, b) {
@@ -120,20 +105,28 @@ export function checkAnswer(input, word, dir) {
   if (!answer) return wrong;
 
   const variants = expectedVariants(word, dir);
-  // Ударения прощаем только в испанском ответе (РУ → ИН для испанских слов).
-  const accents = dir === DIR.FROM_RU && word.lang === 'es';
-  const fold = accents ? stripAccents : (s) => s;
+  // Мягкое сравнение языка — только для ответа на этом языке (РУ → ИН).
+  // Ответ по-русски (ИН → РУ) сравниваем по русским правилам: опечатки с порогом по умолчанию.
+  const foreign = dir === DIR.FROM_RU;
+  const lang = getLang(word.lang);
+  const accents = foreign && typeof lang.fold === 'function';
+  const fold = accents ? lang.fold : (s) => s;
+  const typoMin = foreign ? lang.typoMinLength : TYPO_MIN_LENGTH;
   const hit = (result, v) => ({ result, expected, matched: v.text });
 
   for (const v of variants) if (v.keys.includes(answer)) return hit(CHECK.CORRECT, v);
   if (accents) {
     for (const v of variants) {
       const k = v.keys.find((x) => fold(x) === fold(answer));
-      if (k) return { ...hit(CHECK.ACCENT, v), marks: missedMarks(k, answer) };
+      if (k) {
+        const r = hit(CHECK.ACCENT, v);
+        return lang.foldMarks ? { ...r, marks: lang.foldMarks(k, answer) } : r;
+      }
     }
   }
+  if (typoMin == null) return wrong;
   for (const v of variants) {
-    const ok = v.keys.some((k) => [...k].length >= TYPO_MIN_LENGTH
+    const ok = v.keys.some((k) => [...k].length >= typoMin
       && damerauLevenshtein(fold(k), fold(answer)) <= 1);
     if (ok) return hit(CHECK.TYPO, v);
   }

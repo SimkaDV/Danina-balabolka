@@ -1,6 +1,6 @@
 // Экран игры (#/game): режимы «выбор из 4» и «ввод». Логика — в js/game/session.js
 // и js/game/check.js, здесь только DOM.
-import { LANGS } from '../model.js';
+import { getLang } from '../langs.js';
 import { RESULT } from '../srs.js';
 import { DIR } from '../game/options.js';
 import { MODE } from '../game/session.js';
@@ -20,13 +20,6 @@ const CORRECT_DELAY = 750;
  *  туда, где только что был «Дальше», и попадает в «Не знаю» следующего слова. */
 const DONT_KNOW_GUARD = 500;
 
-const LANG_SHORT = { en: 'EN', es: 'ES' };
-const LANG_TO = { en: 'английский', es: 'испанский' };
-const LANG_WRITE = { en: 'Напиши по-английски', es: 'Напиши по-испански' };
-
-/** Кнопки спецсимволов для ответа на языке. */
-const SPECIAL_KEYS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'] };
-
 /** Клавиатура телефона открыта, если видимая область ниже полной на столько. */
 const KEYBOARD_RATIO = 0.8;
 
@@ -37,14 +30,21 @@ export function destroy() {
   stopSpeech();
 }
 
+/** Подпись к правильному ответу, засчитанному по мягкому сравнению языка. */
+function foldHint(lang, marks) {
+  const hints = getLang(lang).foldHints;
+  return hints[marks] || hints.default;
+}
+
 function dirLabel(lang, dir) {
-  const code = LANG_SHORT[lang] || String(lang).toUpperCase();
+  const code = getLang(lang).short;
   return dir === DIR.FROM_RU ? `RU → ${code}` : `${code} → RU`;
 }
 
 function taskText(lang, dir, input) {
-  if (input && dir === DIR.FROM_RU && LANG_WRITE[lang]) return LANG_WRITE[lang];
-  return dir === DIR.FROM_RU ? `Переведи на ${LANG_TO[lang] || (LANGS[lang] || lang).toLowerCase()}` : 'Переведи на русский';
+  const l = getLang(lang);
+  if (input && dir === DIR.FROM_RU && l.write) return l.write;
+  return dir === DIR.FROM_RU ? `Переведи ${l.to}` : 'Переведи на русский';
 }
 
 /** «через 3 карточки» */
@@ -236,7 +236,7 @@ export function render({ navigate }) {
     if (answered && !answered.correct) field.setAttribute('aria-invalid', 'true');
     else field.removeAttribute('aria-invalid');
 
-    const keys = answered ? [] : (SPECIAL_KEYS[answerLang] || []);
+    const keys = answered || answerLang === 'ru' ? [] : getLang(answerLang).keys;
     keysRow.replaceChildren(...keys.map((ch) => h('button', {
       class: 'game-key',
       type: 'button',
@@ -325,7 +325,7 @@ export function render({ navigate }) {
           h('span', { class: 'game-ok__title' }, icon('check', 22, 2.6), 'Засчитано'),
           h('span', { class: 'game-ok__hint' },
             kind === CHECK.TYPO ? 'с опечаткой: '
-              : answered.check.marks === 'stress' ? 'правильно с ударением: ' : 'правильно пишется: ',
+              : `${foldHint(word.lang, answered.check.marks)}: `,
             h('b', { lang }, answered.check.matched || card.answer)),
         ),
         h('button', { class: 'btn btn--primary btn--sm', type: 'button', 'data-next': '', onClick: next }, 'Дальше'),

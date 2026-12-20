@@ -1,7 +1,14 @@
 // Озвучка слов через speechSynthesis. Без голосов или без поддержки — молча ничего не делает.
 
-/** Язык голоса по коду языка слова. */
-export const SPEECH_LANG = Object.freeze({ en: 'en-US', es: 'es-ES' });
+import { LANG_REGISTRY, getLang } from './langs.js';
+
+/** Язык голоса по коду языка слова (из реестра языков). */
+export const SPEECH_LANG = Object.freeze(Object.fromEntries(
+  Object.values(LANG_REGISTRY).map((l) => [l.code, l.speech]),
+));
+
+/** Тег голоса для языка слова: из реестра, для неизвестного — сам код. */
+const speechTag = (lang) => (lang ? getLang(lang).speech : '');
 
 const synth = () => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null);
 
@@ -31,7 +38,7 @@ if (synth()) {
  * среди них — сначала локальные. Нет подходящего → null (браузер выберет сам по u.lang).
  */
 export function pickVoice(lang, list = voices()) {
-  const tag = (SPEECH_LANG[lang] || lang || '').toLowerCase().replace('_', '-');
+  const tag = (speechTag(lang) || '').toLowerCase().replace('_', '-');
   const base = tag.split('-')[0];
   const norm = (v) => String(v.lang || '').toLowerCase().replace('_', '-');
   const local = (arr) => arr.find((v) => v.localService) || arr[0] || null;
@@ -47,7 +54,7 @@ export function speak(text, lang) {
   try {
     const s = synth();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = SPEECH_LANG[lang] || lang || '';
+    u.lang = speechTag(lang) || '';
     const v = pickVoice(lang);
     if (v) u.voice = v;
     u.rate = 0.9;
