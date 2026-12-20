@@ -83,7 +83,7 @@ export function sortWords(words, sort = SORT.NEWEST) {
 export function filterDictionary(words, { query = '', lang = '', which = WHICH.ALL, categories = [], sort = SORT.NEWEST } = {}, now = new Date()) {
   const q = foldText(query);
   const byFilters = filterWords(words, { lang, which, categories }, now);
-  const found = q ? byFilters.filter((w) => searchText(w).includes(q)) : byFilters;
+  const found = q ? byFilters.filter((w) => matchesQuery(w, query)) : byFilters;
   return sortWords(found, sort);
 }
 
