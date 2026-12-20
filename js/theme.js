@@ -3,7 +3,9 @@
 // чтобы не мигала чужая тема) — его логика должна совпадать с applyTheme().
 // Бэкап (этап 8) сохраняет getTheme() и восстанавливает через setTheme().
 
-export const THEME_KEY = 'zubrilka.theme';
+export const THEME_KEY = 'balabolka.theme';
+/** Ключ до переименования «Зубрилка» → «Балаболка»; читается, пока тему не выберут заново. */
+export const LEGACY_THEME_KEY = 'zubrilka.theme';
 export const DEFAULT_THEME = 'forest';
 
 /** Доступные темы в порядке показа в настройках. */
@@ -17,7 +19,7 @@ const isTheme = (id) => THEMES.some((t) => t.id === id);
 /** Текущая сохранённая тема (или тема по умолчанию). */
 export function getTheme() {
   try {
-    const saved = localStorage.getItem(THEME_KEY);
+    const saved = localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY);
     if (isTheme(saved)) return saved;
   } catch { /* localStorage недоступен */ }
   return DEFAULT_THEME;
@@ -45,6 +47,7 @@ export function setTheme(id) {
   const theme = applyTheme(id);
   try {
     localStorage.setItem(THEME_KEY, theme);
+    localStorage.removeItem(LEGACY_THEME_KEY);
   } catch (err) {
     console.warn('[theme] не удалось сохранить тему', err);
   }

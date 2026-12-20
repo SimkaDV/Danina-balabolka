@@ -6,6 +6,13 @@
   <!-- content ставит скрипт темы ниже: цвет --bg выбранной темы -->
   <meta name="theme-color" content="">
   <meta name="description" content="Балаболка — заучивание иностранных слов">
+  <!-- Превью ссылки в мессенджерах -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Балаболка">
+  <meta property="og:title" content="Балаболка">
+  <meta property="og:description" content="Балаболка — заучивание иностранных слов">
+  <meta property="og:url" content="https://simkadv.github.io/Danina-balabolka/">
+  <meta property="og:image" content="https://simkadv.github.io/Danina-balabolka/icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -24,7 +31,7 @@
     (function () {
       var theme = 'forest';
       try {
-        var saved = localStorage.getItem('zubrilka.theme');
+        var saved = localStorage.getItem('balabolka.theme') || localStorage.getItem('zubrilka.theme');
         if (saved === 'forest' || saved === 'classic') theme = saved;
       } catch (e) {}
       var root = document.documentElement;

@@ -6,7 +6,7 @@ import { getState, update } from '../store.js';
 import { createSession } from './session.js';
 import { isValidResults } from './results.js';
 
-const RESULTS_KEY = 'zubrilka:last-results';
+const RESULTS_KEY = 'balabolka:last-results';
 
 let session = null;
 let sessionSettings = null;

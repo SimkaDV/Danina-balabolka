@@ -3,9 +3,9 @@
 // downloadBackup() и applyBackup() внизу файла.
 //
 // Файл бэкапа:
-//   { format: 'zubrilka-backup', version, exportedAt, theme, words: [...], settings: {...} }
+//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], settings: {...} }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
-//   { format: 'zubrilka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
+//   { format: 'balabolka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
 
 import { SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update } from './store.js';
 import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from './model.js';
@@ -13,8 +13,11 @@ import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
 
-export const BACKUP_FORMAT = 'zubrilka-backup';
-export const LIST_FORMAT = 'zubrilka-list';
+export const BACKUP_FORMAT = 'balabolka-backup';
+export const LIST_FORMAT = 'balabolka-list';
+/** Метки файлов, сделанных до переименования «Зубрилка» → «Балаболка»: такие файлы тоже принимаем. */
+const LEGACY_BACKUP_FORMAT = 'zubrilka-backup';
+const LEGACY_LIST_FORMAT = 'zubrilka-list';
 export const LIST_VERSION = 1;
 
 /** Варианты частоты напоминания о бэкапе (дни); 0 — не напоминать. */
@@ -85,11 +88,11 @@ export function parseBackup(text) {
   }
   if (!isObj(data)) return fail('В файле нет слов Балаболки — данные не изменены');
 
-  if (data.format === LIST_FORMAT) return parseList(data);
+  if (data.format === LIST_FORMAT || data.format === LEGACY_LIST_FORMAT) return parseList(data);
 
   // Бэкап: с меткой формата или «сырое» состояние из localStorage (version + words)
   const looksLikeState = data.format == null && Number.isInteger(data.version) && Array.isArray(data.words);
-  if (data.format !== BACKUP_FORMAT && !looksLikeState) {
+  if (data.format !== BACKUP_FORMAT && data.format !== LEGACY_BACKUP_FORMAT && !looksLikeState) {
     return fail('Это не бэкап Балаболки — данные не изменены');
   }
   if (!Array.isArray(data.words)) return fail('В бэкапе нет списка слов — данные не изменены');

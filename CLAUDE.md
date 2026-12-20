@@ -16,7 +16,7 @@
 
 ### Как устроено
 - Все цвета — только CSS-переменные; hex есть только в `css/themes.css` (блоки `:root, [data-theme="forest"]` и `[data-theme="classic"]`). В остальном CSS и в JS — ни одного hex
-- Тема — атрибут `<html data-theme="forest|classic">`, выбор в localStorage `zubrilka.theme`, модуль `js/theme.js` (getTheme / setTheme / applyTheme)
+- Тема — атрибут `<html data-theme="forest|classic">`, выбор в localStorage `balabolka.theme` (старый `zubrilka.theme` читается как запасной), модуль `js/theme.js` (getTheme / setTheme / applyTheme)
 - Применяется inline-скриптом в `<head>` до отрисовки; он же ставит `<meta name="theme-color">` = `--bg`
 - Переключение — Настройки → «Оформление», мгновенно, без перезагрузки
 - Тема входит в бэкап .json и восстанавливается из него
