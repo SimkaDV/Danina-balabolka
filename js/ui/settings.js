@@ -1,6 +1,6 @@
 // Настройки (#/settings): данные и бэкап, загрузка файла, учёба, оформление, сброс и удаление.
+import { langName } from '../langs.js';
 import { getState, update, storageEstimate, getCorrupt, clearCorrupt } from '../store.js';
-import { LANGS } from '../model.js';
 import { resetProgress } from '../srs.js';
 import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay, formatDate } from '../dict.js';
 import { decodeBytes } from '../importer.js';
@@ -399,7 +399,7 @@ function openDeleteSheet(redraw) {
         h('div', { class: 'setup-group__label' }, 'Язык'),
         h('div', { class: 'chips', role: 'group', 'aria-label': 'Язык' },
           chip('Все языки', !sel.lang, () => { sel.lang = ''; draw(); }),
-          langs.map(({ code, count }) => chip(`${LANGS[code] || code} · ${count}`, sel.lang === code, () => { sel.lang = code; draw(); })),
+          langs.map(({ code, count }) => chip(`${langName(code)} · ${count}`, sel.lang === code, () => { sel.lang = code; draw(); })),
         ),
       ),
       cats.length ? h('div', { class: 'setup-group' },
@@ -420,7 +420,7 @@ function openDeleteSheet(redraw) {
   okBtn.addEventListener('click', async () => {
     const { keep, removed } = splitForRemoval(getState().words, sel);
     if (!removed.length) return;
-    const what = [sel.lang && (LANGS[sel.lang] || sel.lang).toLowerCase(), sel.category && `категория «${sel.category}»`].filter(Boolean).join(', ');
+    const what = [sel.lang && langName(sel.lang).toLowerCase(), sel.category && `категория «${sel.category}»`].filter(Boolean).join(', ');
     close();
     const ok = await confirmDialog({
       title: keep.length ? `Удалить ${words3(removed.length)}?` : 'Удалить все слова?',

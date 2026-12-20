@@ -1,6 +1,6 @@
 // Карточка слова (#/word/<id>): просмотр, прогресс, метка «трудное», правка, удаление, озвучка.
 import { getState, update } from '../store.js';
-import { LANGS } from '../model.js';
+import { getLang, langAttrs, transcriptionLabel, langName } from '../langs.js';
 import { LEARNED_STREAK, nextDueAt, isDue } from '../srs.js';
 import { applyEdit, removeWords, relativeDay, formatDate } from '../dict.js';
 import { h, icon, toast, confirmDialog } from './dom.js';
@@ -76,23 +76,23 @@ export function render({ params, navigate }) {
     const hero = h('section', { class: 'card card--surface card--lg word-hero', 'aria-labelledby': 'word-title' },
       h('div', { class: 'word-hero__top' },
         h('div', { class: 'word-hero__head' },
-          h('h2', { class: 'word-hero__word', id: 'word-title', lang: w.lang }, w.word),
+          h('h2', { class: 'word-hero__word', id: 'word-title' }, h('bdi', langAttrs(w.lang), w.word)),
           w.transcription ? h('div', { class: 'word-hero__tr' }, w.transcription) : null,
         ),
         canSpeak() ? h('button', {
           class: 'icon-btn icon-btn--soft',
           type: 'button',
           'aria-label': 'Озвучить',
-          onClick: () => speak(w.word, w.lang),
+          onClick: () => speak(w.word, w.lang, { onNoVoice: (msg) => toast(msg, { duration: 5000 }) }),
         }, icon('speaker', 22, 2.2)) : null,
       ),
       h('p', { class: 'word-hero__trans' }, w.translations.join(', ')),
       h('div', { class: 'word-hero__badges' },
         statusBadge(w),
         w.hard ? h('span', { class: 'badge badge--hard' }, 'трудное') : null,
-        h('span', { class: 'word-hero__lang' }, LANGS[w.lang] || w.lang),
+        h('span', { class: 'word-hero__lang' }, langName(w.lang)),
       ),
-      w.example ? h('p', { class: 'word-hero__example', lang: w.lang }, w.example) : null,
+      w.example ? h('p', { class: 'word-hero__example', ...langAttrs(w.lang) }, w.example) : null,
       w.categories.length
         ? h('div', { class: 'word-hero__cats', 'aria-label': 'Категории' }, w.categories.map((c) => h('span', { class: 'tag' }, c)))
         : null,
@@ -191,11 +191,11 @@ export function render({ params, navigate }) {
     });
 
     const form = h('form', { class: 'word-form', novalidate: true },
-      row('word', 'Слово', input('word', w.word, { lang: w.lang, autocapitalize: 'off', required: true })),
+      row('word', 'Слово', input('word', w.word, { ...langAttrs(w.lang), autocapitalize: 'off', required: true }), 'Варианты написания — через «/»: colour / color'),
       row('translations', 'Перевод', input('translations', w.translations.join(', '), { required: true }), 'Несколько — через запятую'),
-      row('transcription', 'Транскрипция', input('transcription', w.transcription, { autocapitalize: 'off' })),
+      row('transcription', transcriptionLabel(w.lang), input('transcription', w.transcription, { autocapitalize: 'off', placeholder: getLang(w.lang).transcription.placeholder })),
       row('categories', 'Категории', input('categories', w.categories.join(', ')), 'Через запятую'),
-      row('example', 'Пример', h('textarea', { id: 'edit-example', name: 'example', rows: 3, lang: w.lang, spellcheck: 'false' }, w.example)),
+      row('example', 'Пример', h('textarea', { id: 'edit-example', name: 'example', rows: 3, ...langAttrs(w.lang), spellcheck: 'false' }, w.example)),
       h('div', { class: 'word-actions' },
         h('button', { class: 'btn btn--primary btn--block', type: 'submit' }, 'Сохранить'),
         h('button', { class: 'btn btn--ghost btn--block', type: 'button', onClick: cancel }, 'Отмена'),

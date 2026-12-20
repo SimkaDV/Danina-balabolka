@@ -1,9 +1,11 @@
-// Импорт слов: мастер из 3 шагов на одном экране (по мокапу).
-// 1) скопировать промпт → 2) вставить ответ или загрузить .txt/.csv → 3) язык и общая категория.
+// Импорт слов: мастер из 3 шагов на одном экране.
+// 1) язык и промпт под него → 2) вставить ответ или загрузить .txt/.csv → 3) общая категория.
+// Язык выбирается в начале: от него зависит промпт (транскрипция, пример строки).
 import { getState, update } from '../store.js';
 import { LANGS } from '../model.js';
+import { getLang, langName, detectScript, transcriptionLabel } from '../langs.js';
 import {
-  IMPORT_PROMPT, parseText, decodeBytes, isSupportedFile, previewImport, mergeImport, pluralWords,
+  buildImportPrompt, parseText, decodeBytes, isSupportedFile, previewImport, mergeImport, pluralWords,
 } from '../importer.js';
 import { h, icon, toast } from './dom.js';
 import { backHead } from './stub.js';
@@ -36,23 +38,36 @@ export function render({ navigate }) {
     parsed: parseText(''),
   };
 
-  // ---------- Шаг 1: промпт ----------
+  // ---------- Шаг 1: язык и промпт ----------
+  const langBtns = Object.entries(LANGS).map(([code, label]) => {
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code } }, label);
+    b.addEventListener('click', () => setLang(code));
+    return b;
+  });
   const copyBtn = h('button', { class: 'btn btn--outline btn--sm', type: 'button' });
+  const promptText = h('pre', { class: 'import-prompt__text' });
   const promptBox = h('details', { class: 'import-prompt' },
     h('summary', null, 'Показать промпт'),
-    h('pre', { class: 'import-prompt__text' }, IMPORT_PROMPT),
+    promptText,
   );
   const step1 = h('section', { class: 'import-step', 'aria-labelledby': 'imp-s1' },
     h('span', { class: 'import-step__num', 'aria-hidden': 'true' }),
     h('div', { class: 'import-step__body' },
-      h('h2', { class: 'import-step__title', id: 'imp-s1' }, 'Подготовь список в нейросети'),
+      h('h2', { class: 'import-step__title', id: 'imp-s1' }, 'Выбери язык и подготовь список'),
+      h('div', { class: 'chips import-langs', role: 'group', 'aria-label': 'Язык слов' }, langBtns),
       h('p', { class: 'import-step__text' }, 'Скопируй промпт, вставь в ChatGPT или Claude и добавь свои слова, фото или файл'),
       copyBtn,
       promptBox,
     ),
   );
+  function setLang(code) {
+    if (code === st.lang) return;
+    st.lang = code;
+    st.copied = false; // промпт стал другим — скопировать заново
+    refresh();
+  }
   copyBtn.addEventListener('click', async () => {
-    const ok = await copyText(IMPORT_PROMPT);
+    const ok = await copyText(buildImportPrompt(st.lang));
     if (ok) {
       st.copied = true;
       toast('Промпт скопирован');
@@ -71,7 +86,6 @@ export function render({ navigate }) {
     spellcheck: 'false',
     autocapitalize: 'off',
     autocomplete: 'off',
-    placeholder: 'Например:\napple ; яблоко ; [ˈæpəl] ; Еда ; I eat an apple.',
   });
   textarea.addEventListener('input', () => {
     st.text = textarea.value;
@@ -110,6 +124,8 @@ export function render({ navigate }) {
   });
 
   const fileNote = h('p', { class: 'import-step__text', 'aria-live': 'polite' });
+  // Слова похожи на другой язык (по письменности) — предложить сменить
+  const langGuess = h('div', { class: 'import-guess', 'aria-live': 'polite' });
   const stats = h('div', { class: 'chips import-stats', 'aria-live': 'polite' });
 
   const step2 = h('section', { class: 'import-step', 'aria-labelledby': 'imp-s2' },
@@ -120,18 +136,12 @@ export function render({ navigate }) {
       h('div', { class: 'import-file' }, fileBtn, fileInput),
       fileNote,
       stats,
+      langGuess,
     ),
   );
 
-  // ---------- Шаг 3: язык и категория ----------
-  const langBtns = Object.entries(LANGS).map(([code, label]) => {
-    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code } }, label);
-    b.addEventListener('click', () => {
-      st.lang = code;
-      refresh();
-    });
-    return b;
-  });
+  // ---------- Шаг 3: категория ----------
+  const langNote = h('p', { class: 'import-step__text' });
   const catInput = h('input', {
     id: 'imp-cat',
     type: 'text',
@@ -144,8 +154,8 @@ export function render({ navigate }) {
   const step3 = h('section', { class: 'import-step', 'aria-labelledby': 'imp-s3' },
     h('span', { class: 'import-step__num', 'aria-hidden': 'true' }),
     h('div', { class: 'import-step__body' },
-      h('h2', { class: 'import-step__title', id: 'imp-s3' }, 'Язык и категория'),
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Язык слов' }, langBtns),
+      h('h2', { class: 'import-step__title', id: 'imp-s3' }, 'Категория'),
+      langNote,
       h('label', { class: 'import-cat', for: 'imp-cat' }, 'Категория для всех слов, необязательно'),
       h('div', { class: 'field' }, catInput),
     ),
@@ -194,11 +204,27 @@ export function render({ navigate }) {
       }
       if (skipped) badges.push(h('span', { class: 'badge badge--hard' }, `пропущено строк ${skipped}`));
       if (repeats) badges.push(h('span', { class: 'badge badge--learning' }, `повторов в списке ${repeats}`));
+      // У языка транскрипция обязательна (пиньинь) — сколько строк без неё
+      const noTr = getLang(st.lang).transcription.required ? items.filter((it) => !it.transcription).length : 0;
+      if (ready && noTr) {
+        badges.push(h('span', { class: 'badge badge--repeat' }, `без поля «${transcriptionLabel(st.lang).toLowerCase()}» ${noTr}`));
+      }
     }
     stats.replaceChildren(...badges);
     stats.hidden = badges.length === 0;
 
     for (const b of langBtns) b.setAttribute('aria-pressed', String(b.dataset.lang === st.lang));
+    promptText.textContent = buildImportPrompt(st.lang);
+    textarea.placeholder = `Например:\n${getLang(st.lang).promptExample || getLang('en').promptExample}`;
+    langNote.textContent = `Язык: ${langName(st.lang).toLowerCase()} — сменить можно в шаге 1`;
+
+    // Подсказка: слова на другой письменности (иероглифы, арабский), чем у выбранного языка
+    const guess = ready ? detectScript(items.map((it) => it.word)) : null;
+    langGuess.replaceChildren(...(guess && guess !== st.lang ? [
+      h('span', null, `Похоже, это ${langName(guess).toLowerCase()}`),
+      h('button', { class: 'link-btn', type: 'button', onClick: () => setLang(guess) }, 'Сменить язык'),
+    ] : []));
+    langGuess.hidden = !langGuess.childNodes.length;
 
     addBtn.disabled = !ready;
     if (!ready) {

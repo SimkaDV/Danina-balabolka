@@ -14,6 +14,7 @@ import { STATUS } from '../model.js';
 import { DIR, buildOptions, promptText, answerText, shuffle } from './options.js';
 import { checkAnswer, isAccepted } from './check.js';
 import { makeEntry, JOURNAL_RESULT } from '../journal.js';
+import { canTypeLang } from '../langs.js';
 
 export const MODE = Object.freeze({ CHOICE: 'choice', INPUT: 'input' });
 
@@ -117,10 +118,15 @@ export function createSession(words, {
   now = () => new Date(),
 } = {}) {
   const byId = new Map(words.map((w) => [w.id, w]));
-  const pickDir = () => (direction === DIRECTION.MIX ? (rng() < 0.5 ? DIR.TO_RU : DIR.FROM_RU) : direction);
+  // Ввод на языке, где писать нельзя (langs.js → input: false), — только ИН → РУ.
+  const typeLocked = (w) => mode === MODE.INPUT && !canTypeLang(w.lang);
+  const pickDir = (w) => {
+    const d = direction === DIRECTION.MIX ? (rng() < 0.5 ? DIR.TO_RU : DIR.FROM_RU) : direction;
+    return typeLocked(w) ? DIR.TO_RU : d;
+  };
 
   /** Очередь карточек: { id, dir, repeat, options?, answered? } */
-  const queue = words.map((w) => ({ id: w.id, dir: pickDir(), repeat: false }));
+  const queue = words.map((w) => ({ id: w.id, dir: pickDir(w), repeat: false }));
   let pos = 0;
 
   const firstResult = new Map(); // id → RESULT первой попытки
@@ -144,10 +150,16 @@ export function createSession(words, {
     };
   }
 
+  /** Можно ли поменять направление текущей карточки (нельзя писать на языке слова). */
+  function canFlip() {
+    const entry = queue[pos];
+    return Boolean(entry) && !typeLocked(byId.get(entry.id));
+  }
+
   /** Поменять направление текущей карточки (до ответа). */
   function flip() {
     const entry = queue[pos];
-    if (!entry || entry.answered) return current();
+    if (!entry || entry.answered || !canFlip()) return current();
     entry.dir = entry.dir === DIR.TO_RU ? DIR.FROM_RU : DIR.TO_RU;
     entry.options = null;
     return current();
@@ -275,7 +287,7 @@ export function createSession(words, {
   }
 
   return {
-    mode, current, flip, answer, choose, submit, dontKnow, next, isFinished, progress, summary,
+    mode, current, flip, canFlip, answer, choose, submit, dontKnow, next, isFinished, progress, summary,
     /** Для тестов и отладки: id карточек, начиная с текущей. */
     upcoming: () => queue.slice(pos).map((e) => e.id),
     get position() { return pos; },
