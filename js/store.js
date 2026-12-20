@@ -4,8 +4,10 @@
 
 import { normalizeWord } from './model.js';
 
-const STORAGE_KEY = 'zubrilka:v1';
-const CORRUPT_KEY = 'zubrilka:corrupt';
+const STORAGE_KEY = 'balabolka:v1';
+const CORRUPT_KEY = 'balabolka:corrupt';
+/** Ключ до переименования «Зубрилка» → «Балаболка»: данные оттуда переносятся при первом запуске. */
+const LEGACY_STORAGE_KEY = 'zubrilka:v1';
 
 /** Текущая версия схемы. Повышаем при изменении формата и добавляем миграцию. */
 export const SCHEMA_VERSION = 2;
@@ -77,8 +79,13 @@ const listeners = new Set();
 /** Загрузить состояние из localStorage (один раз при старте). */
 export function load() {
   let raw = null;
+  let fromLegacy = false;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
+    if (raw == null) {
+      raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      fromLegacy = raw != null;
+    }
   } catch (err) {
     console.error('[store] localStorage недоступен', err);
   }
@@ -97,7 +104,10 @@ export function load() {
     try { localStorage.setItem(CORRUPT_KEY, raw); } catch { /* нет места */ }
     state = emptyState();
   }
-  save();
+  // Старый ключ удаляем, только когда данные надёжно легли под новый.
+  if (save() && fromLegacy) {
+    try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* не страшно */ }
+  }
   return state;
 }
 

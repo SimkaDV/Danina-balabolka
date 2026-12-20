@@ -48,7 +48,7 @@ group('backup: создание', () => {
 
 group('backup: разбор файла', () => {
   test('битый JSON → понятная ошибка', () => {
-    const p = parseBackup('{"format": "zubrilka-backup", "words": [');
+    const p = parseBackup('{"format": "balabolka-backup", "words": [');
     assert.notOk(p.ok);
     assert.ok(/повреждён/.test(p.error));
   });
@@ -184,6 +184,24 @@ group('backup: «Объединить»', () => {
     assert.equal(dog.status, STATUS.LEARNED);
     assert.deepEqual(dog.translations, ['собака']);
     assert.equal(r.words.find((w) => w.word === 'gato').status, STATUS.NEW);
+  });
+});
+
+group('backup: файлы времён «Зубрилки»', () => {
+  test('метки форматов — balabolka-*', () => {
+    assert.equal(BACKUP_FORMAT, 'balabolka-backup');
+    assert.equal(LIST_FORMAT, 'balabolka-list');
+  });
+  test('старый бэкап zubrilka-backup принимается', () => {
+    const p = parseBackup(JSON.stringify({ format: 'zubrilka-backup', version: 2, words: [{ word: 'dog', translations: ['собака'], lang: 'en' }] }));
+    assert.ok(p.ok);
+    assert.equal(p.kind, 'backup');
+    assert.equal(p.words.length, 1);
+  });
+  test('старый список zubrilka-list принимается', () => {
+    const p = parseBackup(JSON.stringify({ format: 'zubrilka-list', version: 1, words: [{ word: 'gato', translations: ['кошка'], lang: 'es' }] }));
+    assert.ok(p.ok);
+    assert.equal(p.kind, 'list');
   });
 });
 
