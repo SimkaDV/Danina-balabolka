@@ -320,3 +320,38 @@ group('backup: схема 3 (updatedAt, надгробия)', () => {
     assert.deepEqual(r.state.tombstones.map((t) => t.id).sort(), ['x', 'y']);
   });
 });
+
+group('backup: список для обмена как словарь (listId)', () => {
+  test('makeShareList: listId и listVersion, версия формата 2', () => {
+    const l = makeShareList([mk('dog')], NOW, { listId: 'L1', listVersion: 3 });
+    assert.equal(l.version, 2);
+    assert.equal(l.listId, 'L1');
+    assert.equal(l.listVersion, 3);
+    const auto = makeShareList([mk('dog')], NOW);
+    assert.ok(typeof auto.listId === 'string' && auto.listId.length > 5);
+    assert.equal(auto.listVersion, 1);
+    assert.equal(auto.words[0].source, undefined, 'source в список не попадает');
+  });
+  test('новые слова из списка запоминают source', () => {
+    const p = parseBackup(JSON.stringify(makeShareList([mk('dog'), mk('perro', {}, 'es')], NOW, { listId: 'L1', listVersion: 2 })));
+    assert.deepEqual(p.source, { listId: 'L1', version: 2 });
+    const r = applyListToWords([], p, NOW);
+    assert.equal(r.added, 2);
+    assert.deepEqual(r.words.map((w) => w.source), [{ listId: 'L1', version: 2 }, { listId: 'L1', version: 2 }]);
+  });
+  test('обновление словаря: у слова из того же списка версия растёт, дублей нет; чужие слова не трогаем', () => {
+    const v1 = applyListToWords([mk('cat')], parseBackup(JSON.stringify(makeShareList([mk('dog')], NOW, { listId: 'L1', listVersion: 1 }))), NOW).words;
+    const v2 = applyListToWords(v1, parseBackup(JSON.stringify(makeShareList([mk('dog'), mk('cat')], NOW, { listId: 'L1', listVersion: 2 }))), NOW);
+    assert.equal(v2.words.length, 2);
+    assert.equal(v2.added, 0);
+    const byWord = Object.fromEntries(v2.words.map((w) => [w.word, w.source]));
+    assert.deepEqual(byWord.dog, { listId: 'L1', version: 2 });
+    assert.equal(byWord.cat, null, 'своё слово не становится словом из списка');
+  });
+  test('список версии 1 без listId: source = null', () => {
+    const p = parseBackup(JSON.stringify({ format: LIST_FORMAT, version: 1, words: [{ word: 'dog', translations: ['собака'], lang: 'en' }] }));
+    assert.ok(p.ok);
+    assert.equal(p.source, null);
+    assert.equal(applyListToWords([], p, NOW).words[0].source, null);
+  });
+});

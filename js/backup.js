@@ -6,13 +6,17 @@
 //   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...],
 //     journal: [{ at, wordId, lang, dir, mode, result, first }], settings: {...} }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
-//   { format: 'balabolka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
+//   { format: 'balabolka-list', version: 2, listId, listVersion, exportedAt,
+//     words: [{ word, translations, transcription, categories, example, lang }] }
+// listId — постоянный id словаря (у обновлений того же словаря он тот же), listVersion — его
+// версия (1, 2, …). Слова из списка запоминают source: { listId, version }, чтобы позже
+// обновлять словарь группы без дублей. Списки версии 1 (без listId) тоже принимаются.
 
 import {
   SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update, getJournal, replaceJournal,
 } from './store.js';
 import { normalizeEntry, mergeJournals } from './journal.js';
-import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from './model.js';
+import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS, newId, normalizeSource } from './model.js';
 import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
@@ -23,7 +27,7 @@ export const LIST_FORMAT = 'balabolka-list';
 /** Метки файлов, сделанных до переименования «Зубрилка» → «Балаболка»: такие файлы тоже принимаем. */
 const LEGACY_BACKUP_FORMAT = 'zubrilka-backup';
 const LEGACY_LIST_FORMAT = 'zubrilka-list';
-export const LIST_VERSION = 1;
+export const LIST_VERSION = 2;
 
 /** Варианты частоты напоминания о бэкапе (дни); 0 — не напоминать. */
 export const REMINDER_OPTIONS = Object.freeze([3, 7, 14, 30, 0]);
@@ -53,11 +57,16 @@ export function makeBackup(state, theme = null, now = new Date(), journal = []) 
   return out;
 }
 
-/** Список для обмена: слова и категории без прогресса. */
-export function makeShareList(words, now = new Date()) {
+/**
+ * Список для обмена: слова и категории без прогресса.
+ * listId — id словаря (по умолчанию новый), listVersion — его версия (по умолчанию 1).
+ */
+export function makeShareList(words, now = new Date(), { listId = newId(), listVersion = 1 } = {}) {
   return {
     format: LIST_FORMAT,
     version: LIST_VERSION,
+    listId,
+    listVersion,
     exportedAt: new Date(now).toISOString(),
     words: words.map((w) => ({
       word: w.word,
@@ -85,7 +94,8 @@ function validWord(w) {
  * Разобрать текст файла. Ничего не меняет.
  * Возвращает:
  *   { ok: true, kind: 'backup', words, tombstones, journal, settings, theme, version, exportedAt, skipped }
- *   { ok: true, kind: 'list', items: [{ lang, items: [...] }], total, skipped }
+ *   { ok: true, kind: 'list', groups: [{ lang, items: [...] }], total, skipped, source }
+ *     source — { listId, version } или null (список версии 1)
  *   { ok: false, error } — понятная ошибка для пользователя
  * Бэкап старой версии схемы мигрируется (store.migrate); theme — null, если в файле её нет.
  */
@@ -175,7 +185,8 @@ function parseList(data) {
   const groups = [...byLang].map(([lang, items]) => ({ lang, items }));
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   if (!total) return fail('В списке нет ни одного целого слова — данные не изменены');
-  return { ok: true, kind: 'list', groups, total, skipped };
+  const source = normalizeSource({ listId: data.listId, version: data.listVersion });
+  return { ok: true, kind: 'list', groups, total, skipped, source };
 }
 
 const time = (iso) => {
@@ -270,7 +281,7 @@ export function applyListToWords(words, parsed, now = new Date()) {
   let added = 0;
   let updated = 0;
   for (const g of parsed.groups) {
-    const r = mergeImport(out, g.items, { lang: g.lang, now });
+    const r = mergeImport(out, g.items, { lang: g.lang, now, source: parsed.source || null });
     out = r.words;
     added += r.added;
     updated += r.updated;
