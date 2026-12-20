@@ -37,5 +37,10 @@ export default {
   fold: stripSpanish,
   foldMarks: spanishMissedMarks,
   foldHints: { stress: 'правильно с ударением', default: 'правильно пишется' },
-  promptExample: 'manzana ; яблоко ; [manˈθana] ; Еда ; Como una manzana cada día.',
+  // Существительное хранится с артиклем (la casa). Без артикля — почти верно,
+  // другой артикль (el casa) — ошибка; лишний артикль у слова без него — верно.
+  articles: ['el ', 'la ', 'los ', 'las ', 'un ', 'una '],
+  articleMissing: 'almost',
+  promptHint: 'существительные — с определённым артиклем el / la (el libro, la casa), глаголы — в инфинитиве',
+  promptExample: 'la manzana ; яблоко ; [manˈθana] ; Еда ; Como una manzana cada día.',
 };
