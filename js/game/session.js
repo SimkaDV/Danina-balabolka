@@ -13,6 +13,7 @@ import { RESULT, WHICH, applyAnswer, answerEffects, filterWords, isDue } from '.
 import { STATUS } from '../model.js';
 import { DIR, buildOptions, promptText, answerText, shuffle } from './options.js';
 import { checkAnswer, isAccepted } from './check.js';
+import { makeEntry, JOURNAL_RESULT } from '../journal.js';
 
 export const MODE = Object.freeze({ CHOICE: 'choice', INPUT: 'input' });
 
@@ -88,6 +89,13 @@ export function selectWords(words, settings, now = new Date(), rng = Math.random
   return { matched: matched.length, available: pool.length, picked };
 }
 
+/** Результат для журнала: «Не знаю» → skip; в режиме ввода — точный итог проверки (typo, accent…). */
+function journalResult(result, check) {
+  if (result === RESULT.DONT_KNOW) return JOURNAL_RESULT.SKIP;
+  if (check?.result && Object.values(JOURNAL_RESULT).includes(check.result)) return check.result;
+  return result === RESULT.CORRECT ? JOURNAL_RESULT.CORRECT : JOURNAL_RESULT.WRONG;
+}
+
 /**
  * Создать сессию.
  *   createSession(words, { mode, direction, pool, commit, rng, now })
@@ -95,6 +103,8 @@ export function selectWords(words, settings, now = new Date(), rng = Math.random
  * - words: слова этой игры (в нужном порядке)
  * - pool: из чего брать неправильные варианты (по умолчанию — words)
  * - commit(word): сохранить обновлённое слово (вызывается после первой попытки)
+ * - onAnswer(entry): запись в журнал ответов на КАЖДУЮ попытку, включая повторы
+ *   (формат — journal.js: { at, wordId, lang, dir, mode, result, first })
  * - now(): текущее время (для тестов)
  */
 export function createSession(words, {
@@ -102,6 +112,7 @@ export function createSession(words, {
   direction = DIRECTION.TO_RU,
   pool = words,
   commit = () => {},
+  onAnswer = () => {},
   rng = Math.random,
   now = () => new Date(),
 } = {}) {
@@ -157,11 +168,12 @@ export function createSession(words, {
     const id = entry.id;
     const correct = result === RESULT.CORRECT;
     const first = !firstResult.has(id);
+    const at = now();
 
     if (first) {
       firstResult.set(id, result);
       const before = byId.get(id);
-      const after = applyAnswer(before, result, now());
+      const after = applyAnswer(before, result, at);
       byId.set(id, after);
       commit(after);
       const fx = answerEffects(before, after);
@@ -184,6 +196,18 @@ export function createSession(words, {
     }
 
     entry.answered = { result, correct, first, returnsIn, word: byId.get(id), ...extra };
+    const logged = makeEntry({
+      at,
+      wordId: id,
+      lang: byId.get(id).lang,
+      dir: entry.dir,
+      mode,
+      result: journalResult(result, extra.check),
+      first,
+    });
+    if (logged) {
+      try { onAnswer(logged); } catch (err) { console.error('[session] журнал ответов', err); }
+    }
     return entry.answered;
   }
 

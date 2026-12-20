@@ -5,9 +5,13 @@
 
 import { normalizeWord, newId } from './model.js';
 import { mergeTombstones } from './dict.js';
+import { encodeJournal, decodeJournal, normalizeEntry } from './journal.js';
 
 const STORAGE_KEY = 'balabolka:v1';
 const CORRUPT_KEY = 'balabolka:corrupt';
+/** Журнал ответов — отдельно от слов (только дописывается; первым переедет в IndexedDB). */
+export const JOURNAL_KEY = 'balabolka:journal';
+const JOURNAL_CORRUPT_KEY = 'balabolka:journal-corrupt';
 /** Ключ до переименования «Зубрилка» → «Балаболка»: данные оттуда переносятся при первом запуске. */
 const LEGACY_STORAGE_KEY = 'zubrilka:v1';
 
@@ -201,4 +205,61 @@ export async function storageEstimate() {
     if (navigator.storage?.persisted) persisted = await navigator.storage.persisted();
   } catch { /* не поддерживается */ }
   return { bytes, quota, persisted };
+}
+
+// ---------- Журнал ответов (формат — journal.js) ----------
+
+let journal = null;       // записи в памяти
+let journalRaw = null;    // строка, из которой они прочитаны (чтобы заметить запись другой вкладки)
+
+/** Прочитать журнал из localStorage, если он изменился с прошлого раза. */
+function readJournal() {
+  let raw = null;
+  try { raw = localStorage.getItem(JOURNAL_KEY); } catch { /* недоступно */ }
+  if (journal && raw === journalRaw) return journal;
+  journalRaw = raw;
+  if (raw == null) {
+    journal = [];
+    return journal;
+  }
+  try {
+    journal = decodeJournal(JSON.parse(raw));
+  } catch (err) {
+    // Повреждённый журнал не выбрасываем: откладываем копию, начинаем с пустого.
+    console.error('[store] не удалось прочитать журнал', err);
+    try { localStorage.setItem(JOURNAL_CORRUPT_KEY, raw); } catch { /* нет места */ }
+    journal = [];
+  }
+  return journal;
+}
+
+function writeJournal(entries) {
+  const raw = JSON.stringify(encodeJournal(entries));
+  try {
+    localStorage.setItem(JOURNAL_KEY, raw);
+    journal = entries;
+    journalRaw = raw;
+    return true;
+  } catch (err) {
+    console.error('[store] ошибка сохранения журнала', err);
+    window.dispatchEvent(new CustomEvent('store:error', { detail: err }));
+    return false;
+  }
+}
+
+/** Все записи журнала (копия массива, по времени). */
+export function getJournal() {
+  return readJournal().slice();
+}
+
+/** Дописать запись в журнал. Битую запись не пишет. Возвращает true при успехе. */
+export function appendJournal(entry) {
+  const e = normalizeEntry(entry);
+  if (!e) return false;
+  return writeJournal([...readJournal(), e]);
+}
+
+/** Заменить журнал целиком (загрузка бэкапа). */
+export function replaceJournal(entries) {
+  return writeJournal((entries || []).map(normalizeEntry).filter(Boolean));
 }

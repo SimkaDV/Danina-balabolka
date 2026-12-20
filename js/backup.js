@@ -3,11 +3,15 @@
 // downloadBackup() и applyBackup() внизу файла.
 //
 // Файл бэкапа:
-//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...], settings: {...} }
+//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...],
+//     journal: [{ at, wordId, lang, dir, mode, result, first }], settings: {...} }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
 //   { format: 'balabolka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
 
-import { SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update } from './store.js';
+import {
+  SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update, getJournal, replaceJournal,
+} from './store.js';
+import { normalizeEntry, mergeJournals } from './journal.js';
 import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from './model.js';
 import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
@@ -31,14 +35,18 @@ export function backupFileName(now = new Date()) {
   return `balabolka-backup-${dayKey(now)}.json`;
 }
 
-/** Собрать бэкап: все слова с прогрессом, настройки, тема. meta (даты бэкапа, persist) не входит. */
-export function makeBackup(state, theme = null, now = new Date()) {
+/**
+ * Собрать бэкап: все слова с прогрессом, надгробия, журнал ответов, настройки, тема.
+ * meta (даты бэкапа, persist, deviceId) не входит.
+ */
+export function makeBackup(state, theme = null, now = new Date(), journal = []) {
   const out = {
     format: BACKUP_FORMAT,
     version: state.version ?? SCHEMA_VERSION,
     exportedAt: new Date(now).toISOString(),
     words: state.words,
     tombstones: state.tombstones || [],
+    journal,
     settings: state.settings,
   };
   if (theme) out.theme = theme;
@@ -76,7 +84,7 @@ function validWord(w) {
 /**
  * Разобрать текст файла. Ничего не меняет.
  * Возвращает:
- *   { ok: true, kind: 'backup', words, tombstones, settings, theme, version, exportedAt, skipped }
+ *   { ok: true, kind: 'backup', words, tombstones, journal, settings, theme, version, exportedAt, skipped }
  *   { ok: true, kind: 'list', items: [{ lang, items: [...] }], total, skipped }
  *   { ok: false, error } — понятная ошибка для пользователя
  * Бэкап старой версии схемы мигрируется (store.migrate); theme — null, если в файле её нет.
@@ -124,6 +132,7 @@ export function parseBackup(text) {
     theme: isTheme(data.theme) ? data.theme : null,
     words,
     tombstones: mergeTombstones(Array.isArray(data.tombstones) ? data.tombstones : []),
+    journal: mergeJournals([], (Array.isArray(data.journal) ? data.journal : []).map(normalizeEntry).filter(Boolean)),
     settings: pickSettings(migrated.settings),
     skipped,
   };
@@ -223,10 +232,13 @@ export function mergeBackupWords(current, incoming, now = new Date()) {
  * - merge: слова объединяются (mergeBackupWords), настройки остаются свои.
  * Надгробия из файла добавляются к своим в обоих режимах. Пока они только хранятся:
  * слово, удалённое здесь, из бэкапа возвращается (их учтёт синхронизация).
- * Возвращает { state, stats }.
+ * Журнал: replace — из файла; merge — объединяется со своим (id слов из файла
+ * переводятся на id совпавших слов здесь).
+ * Возвращает { state, stats, journal }.
  */
-export function applyBackupToState(state, parsed, mode, now = new Date()) {
+export function applyBackupToState(state, parsed, mode, now = new Date(), journal = []) {
   const fileGraves = parsed.tombstones || [];
+  const fileJournal = parsed.journal || [];
   if (mode === 'replace') {
     const incomingIds = new Set(parsed.words.map((w) => w.id));
     const deletedAt = new Date(now).toISOString();
@@ -241,12 +253,14 @@ export function applyBackupToState(state, parsed, mode, now = new Date()) {
         settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
       },
       stats: { added: parsed.words.length, updated: 0, kept: 0, removed: state.words.length },
+      journal: fileJournal.slice(),
     };
   }
   const r = mergeBackupWords(state.words, parsed.words, now);
   return {
     state: { ...state, words: r.words, tombstones: mergeTombstones(state.tombstones, fileGraves) },
     stats: { added: r.added, updated: r.updated, kept: r.kept, removed: 0 },
+    journal: mergeJournals(journal, fileJournal, r.idMap),
   };
 }
 
@@ -305,7 +319,7 @@ export function backupReminder(state, now = new Date()) {
 /** Скачать бэкап (Blob + ссылка) и запомнить дату. Возвращает имя файла. */
 export function downloadBackup(now = new Date()) {
   const state = getState();
-  const data = makeBackup(state, getTheme(), now);
+  const data = makeBackup(state, getTheme(), now, getJournal());
   const name = backupFileName(now);
   downloadJson(data, name);
   update((s) => {
@@ -344,13 +358,14 @@ export function applyBackup(parsed, mode) {
     });
     return stats;
   }
-  const { state: next, stats } = applyBackupToState(getState(), parsed, mode);
+  const { state: next, stats, journal } = applyBackupToState(getState(), parsed, mode, new Date(), getJournal());
   update((s) => {
     s.version = next.version;
     s.words = next.words;
     s.tombstones = next.tombstones;
     s.settings = next.settings;
   });
+  replaceJournal(journal);
   if (parsed.theme) setTheme(parsed.theme);
   return { kind: 'backup', ...stats, theme: parsed.theme };
 }

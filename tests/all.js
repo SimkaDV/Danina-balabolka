@@ -6,6 +6,7 @@ import './store.test.js';
 import './importer.test.js';
 import './dict.test.js';
 import './game.test.js';
+import './journal.test.js';
 import './check.test.js';
 import './results.test.js';
 import './backup.test.js';
