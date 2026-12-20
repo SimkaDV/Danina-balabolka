@@ -7,6 +7,7 @@ import { DIR } from '../game/options.js';
 import { getResults, startGame } from '../game/current.js';
 import { scoreNote, retryPlan, againPlan } from '../game/results.js';
 import { plural } from '../dict.js';
+import { langAttrs } from '../langs.js';
 import { h, icon, toast } from './dom.js';
 import { statusBadge } from './dictionary.js';
 
@@ -25,10 +26,10 @@ function mistakeRow(m, current) {
   const given = m.result === RESULT.DONT_KNOW || m.given == null
     ? h('span', { class: 'results-row__given results-row__given--dk' }, 'Не знаю')
     : h('span', { class: 'results-row__given' },
-      'Твой ответ: ', h('s', { lang: givenLang }, m.given));
+      'Твой ответ: ', h('s', langAttrs(givenLang), m.given));
   const body = [
     h('div', { class: 'results-row__main' },
-      h('div', { class: 'results-row__word', lang: w.lang }, w.word),
+      h('div', { class: 'results-row__word' }, h('bdi', langAttrs(w.lang), w.word)),
       h('div', { class: 'results-row__trans' }, w.translations.join(', ')),
       given,
     ),

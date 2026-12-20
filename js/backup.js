@@ -12,11 +12,12 @@
 // версия (1, 2, …). Слова из списка запоминают source: { listId, version }, чтобы позже
 // обновлять словарь группы без дублей. Списки версии 1 (без listId) тоже принимаются.
 
+import { langName } from './langs.js';
 import {
   SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update, getJournal, replaceJournal,
 } from './store.js';
 import { normalizeEntry, mergeJournals } from './journal.js';
-import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS, newId, normalizeSource } from './model.js';
+import { wordKey, mergeLists, normalizeWord, cleanText, splitList, newId, normalizeSource } from './model.js';
 import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
@@ -296,7 +297,7 @@ export function applyListToWords(words, parsed, now = new Date()) {
 
 /** Языки списка для сообщения: «английский, испанский». */
 export function listLangNames(parsed) {
-  return parsed.groups.map((g) => (LANGS[g.lang] || g.lang).toLowerCase()).join(', ');
+  return parsed.groups.map((g) => langName(g.lang).toLowerCase()).join(', ');
 }
 
 /** Сколько полных дней прошло с даты (календарные дни, местное время). null — даты нет. */

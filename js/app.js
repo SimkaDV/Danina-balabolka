@@ -1,5 +1,6 @@
 // Точка входа: загрузка данных, hash-роутер, нижнее меню.
-import { init, requestPersistence, watchOtherTabs } from './store.js';
+import { init, getState, requestPersistence, watchOtherTabs } from './store.js';
+import { ensureFontsForWords } from './fonts.js';
 import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 
@@ -100,6 +101,9 @@ function render({ keepScroll = false } = {}) {
   screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
   screenEl.dataset.route = routePath;
   document.title = path === '/' ? 'Балаболка' : `${route.title} · Балаболка`;
+
+  // Шрифты для иероглифов и арабского — только если такие слова есть в словаре
+  ensureFontsForWords(getState().words);
 
   const ctx = { params, navigate };
   try {

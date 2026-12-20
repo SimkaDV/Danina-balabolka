@@ -352,6 +352,8 @@
 .import-step__body > .field, .import-textarea { align-self: stretch; }
 .import-step__title { font-size: var(--fs-md); font-weight: 700; line-height: 1.3; min-height: 28px; display: flex; align-items: center; }
 .import-step__text { font-size: var(--fs-sm); color: var(--text-muted); }
+.import-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-sm); }
+.import-guess[hidden] { display: none; }
 .import-step .btn--sm { min-height: var(--tap); }
 
 .import-prompt { align-self: stretch; font-size: var(--fs-sm); }
@@ -616,6 +618,9 @@
 .game-prompt__text:lang(ru) { font-size: 30px; }
 .game-prompt__sub { display: flex; align-items: center; gap: 6px; min-height: var(--tap); }
 .game-prompt__tr { font-size: 18px; color: var(--text-muted); }
+/* Настройка игры: пояснение под направлением, когда писать на языке нельзя */
+.setup-dir { display: flex; flex-direction: column; gap: 6px; }
+.segmented button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .game-options { display: flex; flex-direction: column; gap: 10px; }
 .game-option {
@@ -752,7 +757,8 @@
 .game-ok--hint { align-items: center; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .game-ok__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .game-ok__hint { font-size: 15px; overflow-wrap: anywhere; }
-.game-ok__hint b { font-weight: 800; }
+.game-ok__hint b, .game-ok__word { font-weight: 800; }
+.game-fail__word { font-weight: 700; }
 
 /* Ответ после ошибки: спецсимволы не нужны */
 .game--feedback .game-keys { display: none; }

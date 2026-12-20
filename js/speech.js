@@ -1,6 +1,7 @@
-// Озвучка слов через speechSynthesis. Без голосов или без поддержки — молча ничего не делает.
+// Озвучка слов через speechSynthesis. Нет голоса для языка — speak() не молчит, а зовёт onNoVoice
+// (экран показывает noVoiceMessage). Без поддержки озвучки кнопок нет вовсе (canSpeak).
 
-import { LANG_REGISTRY, getLang } from './langs.js';
+import { LANG_REGISTRY, getLang, langName } from './langs.js';
 
 /** Язык голоса по коду языка слова (из реестра языков). */
 export const SPEECH_LANG = Object.freeze(Object.fromEntries(
@@ -48,15 +49,43 @@ export function pickVoice(lang, list = voices()) {
   return local(same);
 }
 
-/** Произнести текст на языке слова ('en' | 'es' | …). */
-export function speak(text, lang) {
+/**
+ * Есть ли голос для языка: 'ok' — есть; 'none' — голоса загружены, а этого языка нет;
+ * 'unknown' — список голосов ещё пуст (Chrome и iOS отдают его не сразу) — пробуем озвучить.
+ */
+export function voiceStatus(lang, list = voices(), supported = canSpeak()) {
+  if (!supported) return 'none';
+  if (!list || !list.length) return 'unknown';
+  return pickVoice(lang, list) ? 'ok' : 'none';
+}
+
+/** Текст сообщения «нет голоса» для языка. */
+export function noVoiceMessage(lang) {
+  const name = langName(lang);
+  const what = name && name !== lang ? `для языка «${name}»` : `для языка ${String(lang).toUpperCase()}`;
+  return `На этом устройстве нет голоса ${what}. Его можно добавить в настройках телефона (синтез речи).`;
+}
+
+/** Ошибки, после которых ясно, что голоса нет (а не что озвучку прервали). */
+const NO_VOICE_ERRORS = new Set(['language-unavailable', 'voice-unavailable', 'synthesis-unavailable']);
+
+/**
+ * Произнести текст на языке слова ('en' | 'es' | …).
+ * onNoVoice(message) — если голоса для языка нет (сразу или по ошибке озвучки).
+ */
+export function speak(text, lang, { onNoVoice } = {}) {
   if (!canSpeak() || !text) return;
+  if (voiceStatus(lang) === 'none') {
+    onNoVoice?.(noVoiceMessage(lang));
+    return;
+  }
   try {
     const s = synth();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = speechTag(lang) || '';
     const v = pickVoice(lang);
     if (v) u.voice = v;
+    u.onerror = (e) => { if (NO_VOICE_ERRORS.has(e?.error)) onNoVoice?.(noVoiceMessage(lang)); };
     u.rate = 0.9;
     s.cancel();
     s.speak(u);

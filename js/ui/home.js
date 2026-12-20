@@ -1,7 +1,8 @@
 // Главная (#/): «Пора повторить» с запуском игры, быстрый старт, счётчики по статусам,
 // прогресс по языкам, напоминание о бэкапе, подсказка «Добавь на главный экран».
+import { langName } from '../langs.js';
 import { getState, update } from '../store.js';
-import { LANGS, STATUS } from '../model.js';
+import { STATUS } from '../model.js';
 import { WHICH, filterWords, nextDueAt } from '../srs.js';
 import { listLangs, plural, relativeDay } from '../dict.js';
 import { MODE, DIRECTION, WHICH_TODAY, DEFAULT_GAME_SETTINGS, selectWords } from '../game/session.js';
@@ -132,7 +133,7 @@ export function render({ navigate }) {
         type: 'button',
         'aria-pressed': String(code === lang),
         onClick: () => { setLang(code); draw(); },
-      }, LANGS[code] || code)),
+      }, langName(code))),
     ) : null;
 
     // ---------- Пора повторить ----------
@@ -203,10 +204,10 @@ export function render({ navigate }) {
         const pct = count ? Math.round((learned / count) * 100) : 0;
         return h('div', { class: 'lang-progress' },
           h('div', { class: 'lang-progress__row' },
-            h('span', { class: 'lang-progress__name' }, LANGS[code] || code),
+            h('span', { class: 'lang-progress__name' }, langName(code)),
             h('span', { class: 'lang-progress__count' }, `выучено ${learned} из ${count}`),
           ),
-          h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct, 'aria-label': `${LANGS[code] || code}: выучено ${pct}%` },
+          h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct, 'aria-label': `${langName(code)}: выучено ${pct}%` },
             h('div', { class: 'progress__bar', style: { width: `${pct}%` } })),
         );
       }),

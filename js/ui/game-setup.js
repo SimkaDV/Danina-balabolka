@@ -1,7 +1,7 @@
 // Настройка игры (#/game-setup): режим, направление, язык, какие слова, категории, сколько.
 // Фильтры — srs.filterWords, списки языков и категорий — dict.js. Последние настройки — в settings.game.
 import { getState, update } from '../store.js';
-import { LANGS } from '../model.js';
+import { getLang, canTypeLang, langName } from '../langs.js';
 import { WHICH, WHICH_LABELS, filterWords } from '../srs.js';
 import { listLangs, listCategories, plural } from '../dict.js';
 import {
@@ -29,6 +29,12 @@ const MODES = [
 ];
 const COUNTS = [[10, '10'], [20, '20'], [30, '30'], ['all', 'Все'], ['custom', 'Своё']];
 const MAX_CUSTOM = 500;
+
+/** Режим «ввод» на языке, на котором писать нельзя (langs.js → input: false). */
+const typeLocked = (s) => s.mode === MODE.INPUT && Boolean(s.lang) && !canTypeLang(s.lang);
+
+/** Направление, с которым пойдёт игра: при typeLocked — только ИН → РУ (выбор игрока не теряем). */
+const effectiveDirection = (s) => (typeLocked(s) ? DIRECTION.TO_RU : s.direction);
 
 /** Сохранённые настройки, приведённые к тому, что есть в словаре. */
 function loadSettings(words) {
@@ -109,15 +115,23 @@ export function render({ navigate }) {
         () => set({ mode: id }, `mode-${id}`), { title })),
     );
 
-    const direction = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Направление' },
-      directions(s.lang).map(([id, label, title]) => pressBtn('', `dir-${id}`, s.direction === id, label,
-        () => set({ direction: id }, `dir-${id}`), { title })),
+    // Писать на этом языке нельзя (langs.js → input: false): в режиме «ввод» только ИН → РУ.
+    const locked = typeLocked(s);
+    const dirNow = effectiveDirection(s);
+    const directionSeg = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Направление' },
+      directions(s.lang).map(([id, label, title]) => pressBtn('', `dir-${id}`, dirNow === id, label,
+        () => set({ direction: id }, `dir-${id}`),
+        { title, disabled: locked && id !== DIRECTION.TO_RU, 'aria-describedby': locked ? 'setup-dir-note' : null })),
     );
+    const direction = locked
+      ? h('div', { class: 'setup-dir' }, directionSeg,
+        h('p', { class: 'setup-hint', id: 'setup-dir-note' }, getLang(s.lang).inputNote))
+      : directionSeg;
 
     const langs = listLangs(words);
     const lang = h('div', { class: 'chips', role: 'group', 'aria-label': 'Язык' },
       langs.map(({ code, count }) => pressBtn('chip', `lang-${code}`, s.lang === code,
-        [LANGS[code] || code, h('span', { class: 'chip__count' }, String(count))],
+        [langName(code), h('span', { class: 'chip__count' }, String(count))],
         () => set({ lang: code }, `lang-${code}`))),
     );
 
@@ -203,10 +217,11 @@ export function render({ navigate }) {
   }
 
   function start() {
-    const settings = { ...s, categories: [...s.categories], newPerGame: getState().settings.newPerGame };
+    const direction = effectiveDirection(s);
+    const settings = { ...s, direction, categories: [...s.categories], newPerGame: getState().settings.newPerGame };
     const { picked } = selectWords(getState().words, settings, new Date());
     if (!picked.length) return;
-    startGame({ words: picked, mode: s.mode, direction: s.direction, settings });
+    startGame({ words: picked, mode: s.mode, direction, settings });
     navigate('/game');
   }
 

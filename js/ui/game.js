@@ -1,15 +1,15 @@
 // Экран игры (#/game): режимы «выбор из 4» и «ввод». Логика — в js/game/session.js
 // и js/game/check.js, здесь только DOM.
-import { getLang } from '../langs.js';
+import { getLang, langAttrs } from '../langs.js';
 import { RESULT } from '../srs.js';
 import { DIR } from '../game/options.js';
 import { MODE } from '../game/session.js';
-import { CHECK } from '../game/check.js';
+import { CHECK, COMMON_HINTS } from '../game/check.js';
 import { getSession, getSessionSettings, clearSession, setResults } from '../game/current.js';
 import { makeResults } from '../game/results.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
 import { plural } from '../dict.js';
-import { h, icon, confirmDialog } from './dom.js';
+import { h, icon, confirmDialog, toast } from './dom.js';
 
 export const screenClass = 'screen--game';
 
@@ -33,7 +33,7 @@ export function destroy() {
 /** Подпись к правильному ответу, засчитанному по мягкому сравнению языка. */
 function foldHint(lang, marks) {
   const hints = getLang(lang).foldHints;
-  return hints[marks] || hints.default;
+  return hints[marks] || COMMON_HINTS[marks] || hints.default;
 }
 
 function dirLabel(lang, dir) {
@@ -167,7 +167,7 @@ export function render({ navigate }) {
       class: ['icon-btn icon-btn--soft', extraClass],
       type: 'button',
       'aria-label': `Озвучить «${word.word}»`,
-      onClick: () => speak(word.word, word.lang),
+      onClick: () => speak(word.word, word.lang, { onNoVoice: (msg) => toast(msg, { duration: 5000 }) }),
     }, icon('speaker', 20, 2.2));
   }
 
@@ -187,7 +187,7 @@ export function render({ navigate }) {
       h('button', {
         class: 'game-meta__dir',
         type: 'button',
-        disabled: Boolean(answered),
+        disabled: Boolean(answered) || !session.canFlip(),
         'aria-label': `Направление ${dirLabel(word.lang, dir)}. Поменять для этой карточки`,
         onClick: () => { session.flip(); draw(); },
       }, dirLabel(word.lang, dir)),
@@ -199,7 +199,7 @@ export function render({ navigate }) {
     const foreign = dir === DIR.TO_RU;
     return h('div', { class: ['game-prompt', answered && 'game-prompt--compact'] },
       h('div', { class: 'game-prompt__task', id: 'game-answer-task' }, taskText(word.lang, dir, inputMode)),
-      h('div', { class: 'game-prompt__text', lang: foreign ? word.lang : 'ru' }, card.prompt),
+      h('div', { class: 'game-prompt__text', ...langAttrs(foreign ? word.lang : 'ru') }, card.prompt),
       foreign && (word.transcription || canSpeak())
         ? h('div', { class: 'game-prompt__sub' },
           word.transcription ? h('span', { class: 'game-prompt__tr' }, word.transcription) : null,
@@ -228,7 +228,9 @@ export function render({ navigate }) {
       ? (answered.correct ? (answered.check?.result === CHECK.CORRECT ? 'is-correct' : 'is-close') : 'is-wrong')
       : '';
     field.className = ['game-input', state].filter(Boolean).join(' ');
-    field.lang = answerLang;
+    const attrs = langAttrs(answerLang);
+    field.lang = attrs.lang;
+    field.dir = attrs.dir;
     if (!answered) field.value = '';
     // «Не знаю»: пустое поле не нужно — остаётся только разбор
     answerBox.hidden = answered?.result === RESULT.DONT_KNOW;
@@ -301,11 +303,10 @@ export function render({ navigate }) {
           class: ['game-option', state],
           type: 'button',
           disabled: Boolean(answered),
-          lang: foreign ? 'ru' : word.lang,
           onClick: () => choose(i),
         },
         h('span', { class: 'game-option__key', 'aria-hidden': 'true' }, String(i + 1)),
-        h('span', { class: 'game-option__text' }, opt.text),
+        h('span', { class: 'game-option__text', ...langAttrs(foreign ? 'ru' : word.lang) }, opt.text),
         state === 'is-correct' ? icon('check', 20, 2.6) : null,
         state === 'is-wrong' ? icon('close', 20, 2.6) : null);
       }),
@@ -326,7 +327,7 @@ export function render({ navigate }) {
           h('span', { class: 'game-ok__hint' },
             kind === CHECK.TYPO ? 'с опечаткой: '
               : `${foldHint(word.lang, answered.check.marks)}: `,
-            h('b', { lang }, answered.check.matched || card.answer)),
+            h('bdi', { class: 'game-ok__word', ...langAttrs(lang) }, answered.check.matched || card.answer)),
         ),
         h('button', { class: 'btn btn--primary btn--sm', type: 'button', 'data-next': '', onClick: next }, 'Дальше'),
       );
@@ -344,11 +345,11 @@ export function render({ navigate }) {
     return h('div', { class: 'game-fail', role: 'region', 'aria-label': 'Разбор ответа' },
       h('div', { class: 'game-fail__title' }, icon('flag', 22, 2.2), dk ? 'Запомни' : 'Не совсем'),
       h('div', { class: 'game-fail__answer' },
-        h('span', null, 'Правильно: ', h('b', { lang: card.dir === DIR.TO_RU ? 'ru' : word.lang }, card.answer)),
+        h('span', null, 'Правильно: ', h('bdi', { class: 'game-fail__word', ...langAttrs(card.dir === DIR.TO_RU ? 'ru' : word.lang) }, card.answer)),
         speakBtn(word, 'game-fail__speak'),
       ),
       card.dir === DIR.FROM_RU && word.transcription ? h('div', { class: 'game-fail__line' }, word.transcription) : null,
-      word.example ? h('div', { class: 'game-fail__line game-fail__example', lang: word.lang }, word.example) : null,
+      word.example ? h('div', { class: 'game-fail__line game-fail__example', ...langAttrs(word.lang) }, word.example) : null,
       h('div', { class: 'game-fail__note' }, answered.first ? `${note} и попадёт в «Повторить»` : note),
       h('button', { class: 'btn btn--error btn--block', type: 'button', 'data-next': '', onClick: next }, 'Дальше'),
     );

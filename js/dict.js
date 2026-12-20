@@ -3,6 +3,7 @@
 
 import { normalizeText, cleanText, splitList, dupKey, wordKey, toIso } from './model.js';
 import { WHICH, filterWords, startOfDay } from './srs.js';
+import { getLang } from './langs.js';
 
 /**
  * Текст для поиска: normalizeText (регистр, ё/е, пробелы) + латинские буквы без ударений,
@@ -19,21 +20,32 @@ export function foldText(s) {
 // или его поля меняются — поэтому ключ кэша включает сами поля.
 const haystacks = new WeakMap();
 
-/** Строка, по которой ищем: слово и все переводы. */
+/** Слово по правилам его языка (normalize, fold из реестра): арабский — без огласовок и т. п. */
+function langFold(s, code) {
+  const l = getLang(code);
+  let t = foldText(s);
+  if (l.normalize) t = l.normalize(t);
+  if (l.fold) t = l.fold(t);
+  return t;
+}
+
+/** Строка, по которой ищем: слово (и по правилам языка), переводы, транскрипция (пиньинь). */
 export function searchText(w) {
-  const src = `${w.word}\u0001${(w.translations || []).join('\u0001')}`;
+  const src = `${w.word}\u0001${(w.translations || []).join('\u0001')}\u0001${w.transcription || ''}\u0001${w.lang}`;
   const hit = haystacks.get(w);
   if (hit && hit.src === src) return hit.text;
-  const text = foldText(src.replace(/\u0001/g, ' \u0001 '));
+  const parts = [w.word, langFold(w.word, w.lang), ...(w.translations || []), w.transcription || ''];
+  const text = parts.map(foldText).join(' \u0001 ');
   haystacks.set(w, { src, text });
   return text;
 }
 
-/** Подходит ли слово под поисковую строку (подстрока в слове или в любом переводе). */
+/** Подходит ли слово под поисковую строку (подстрока в слове, переводе или транскрипции). */
 export function matchesQuery(w, query) {
   const q = foldText(query);
   if (!q) return true;
-  return searchText(w).includes(q);
+  const text = searchText(w);
+  return text.includes(q) || text.includes(langFold(query, w.lang));
 }
 
 export const SORT = Object.freeze({

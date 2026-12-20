@@ -1,7 +1,8 @@
 // Словарь: поиск, фильтры (язык, статус, категории), сортировка, список слов.
 // Логика фильтрации — в js/dict.js. Здесь только DOM.
 import { getState } from '../store.js';
-import { LANGS, STATUS_LABELS } from '../model.js';
+import { STATUS_LABELS } from '../model.js';
+import { getLang, langAttrs, langName } from '../langs.js';
 import { WHICH, WHICH_LABELS, filterWords } from '../srs.js';
 import {
   filterDictionary, listLangs, listCategories, countLabel, relativeDay, SORT, SORT_LABELS,
@@ -55,10 +56,10 @@ function wordRow(w) {
     h('a', { class: 'dict-row', href: `#/word/${encodeURIComponent(w.id)}` },
       h('div', { class: 'dict-row__main' },
         h('div', { class: 'dict-row__word' },
-          w.word,
+          h('bdi', langAttrs(w.lang), w.word),
           w.transcription ? h('span', { class: 'dict-row__tr' }, ` ${w.transcription}`) : null,
         ),
-        h('div', { class: 'dict-row__trans' }, w.translations.join(', ')),
+        h('div', { class: 'dict-row__trans', lang: 'ru' }, w.translations.join(', ')),
         h('div', { class: 'dict-row__meta' }, meta.join(' · ')),
       ),
       h('div', { class: 'dict-row__badges' },
@@ -154,8 +155,14 @@ export function render({ params } = {}) {
   });
 
   // ---------- Фильтры ----------
+  // Больше трёх языков — в ряду фильтров коды (EN, ZH…), чтобы статус и категории были видны
+  const shortLangs = langs.length > 3;
   const langChips = langs.length > 1 ? langs.map(({ code }) => {
-    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code } }, LANGS[code] || code);
+    const name = langName(code);
+    const b = h('button', {
+      class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code },
+      'aria-label': shortLangs ? name : null, title: shortLangs ? name : null,
+    }, shortLangs ? getLang(code).short : name);
     b.addEventListener('click', () => {
       view.lang = view.lang === code ? '' : code;
       pruneCategories();

@@ -1,7 +1,7 @@
 // Модель слова: создание, нормализация строк, ключ дубля, разбор переводов.
 // Чистые функции, без DOM и localStorage.
 
-import { LANG_REGISTRY } from './langs.js';
+import { LANG_REGISTRY, APOSTROPHES } from './langs.js';
 
 /** Статусы слова. «Трудное» — не статус, а отдельная метка `hard`. */
 export const STATUS = Object.freeze({
@@ -29,11 +29,11 @@ export function cleanText(s) {
 }
 
 /**
- * Нормализация для сравнения: регистр, ё/е, лишние пробелы.
- * «  Ёлка   ЗЕЛЁНАЯ » → «елка зеленая»
+ * Нормализация для сравнения: регистр, ё/е, лишние пробелы, вид апострофа (’ → ').
+ * «  Ёлка   ЗЕЛЁНАЯ » → «елка зеленая», «Don’t» → «don't»
  */
 export function normalizeText(s) {
-  return cleanText(s).toLowerCase().replace(/ё/g, 'е');
+  return cleanText(s).toLowerCase().replace(/ё/g, 'е').replace(APOSTROPHES, "'");
 }
 
 /** Ключ дубля: то же слово в том же языке без учёта регистра, ё/е и пробелов. */
