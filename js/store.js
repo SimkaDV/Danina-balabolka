@@ -1,8 +1,10 @@
 // Хранилище: всё состояние приложения в одном ключе localStorage.
-// Схема: { version, words: [], settings: {}, meta: { lastBackupAt, ... } }
-// Формат слова — см. createWord() в model.js.
+// Схема: { version, words: [], tombstones: [], settings: {}, meta: { deviceId, lastBackupAt, ... } }
+// Формат слова — см. createWord() в model.js. tombstones — «надгробия» удалённых слов
+// { id, deletedAt }: нужны будущей синхронизации, чтобы удалённое не воскресало.
 
-import { normalizeWord } from './model.js';
+import { normalizeWord, newId } from './model.js';
+import { mergeTombstones } from './dict.js';
 
 const STORAGE_KEY = 'balabolka:v1';
 const CORRUPT_KEY = 'balabolka:corrupt';
@@ -10,7 +12,7 @@ const CORRUPT_KEY = 'balabolka:corrupt';
 const LEGACY_STORAGE_KEY = 'zubrilka:v1';
 
 /** Текущая версия схемы. Повышаем при изменении формата и добавляем миграцию. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   newPerGame: 10,          // новых слов за игру
@@ -21,8 +23,10 @@ function emptyState() {
   return {
     version: SCHEMA_VERSION,
     words: [],
+    tombstones: [],
     settings: { ...DEFAULT_SETTINGS },
     meta: {
+      deviceId: newId(),     // id этого устройства (браузера) — для будущей синхронизации
       createdAt: new Date().toISOString(),
       lastBackupAt: null,
       persistRequested: false,
@@ -40,6 +44,12 @@ function emptyState() {
 const MIGRATIONS = {
   // 1 → 2: слова получают полную модель (переводы/категории массивами, счётчики, streakDay).
   1: (s) => ({ ...s, words: (Array.isArray(s.words) ? s.words : []).map((w) => normalizeWord(w)) }),
+  // 2 → 3: у слов updatedAt и source, у состояния — надгробия; deviceId добавит normalize().
+  2: (s) => ({
+    ...s,
+    words: (Array.isArray(s.words) ? s.words : []).map((w) => normalizeWord(w)),
+    tombstones: Array.isArray(s.tombstones) ? s.tombstones : [],
+  }),
 };
 
 /** Привести любое сохранённое состояние к текущей версии схемы. */
@@ -68,8 +78,9 @@ function normalize(state) {
     ...state,
     version: state.version ?? SCHEMA_VERSION,
     words: Array.isArray(state.words) ? state.words : [],
+    tombstones: mergeTombstones(Array.isArray(state.tombstones) ? state.tombstones : []),
     settings: { ...base.settings, ...(state.settings || {}) },
-    meta: { ...base.meta, ...(state.meta || {}) },
+    meta: { ...base.meta, ...(state.meta || {}), deviceId: state.meta?.deviceId || base.meta.deviceId },
   };
 }
 

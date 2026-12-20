@@ -2,7 +2,7 @@
 import { getState, update, storageEstimate } from '../store.js';
 import { LANGS } from '../model.js';
 import { resetProgress } from '../srs.js';
-import { listLangs, listCategories, splitForRemoval, plural, relativeDay, formatDate } from '../dict.js';
+import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay, formatDate } from '../dict.js';
 import { decodeBytes } from '../importer.js';
 import {
   REMINDER_OPTIONS, parseBackup, applyBackup, downloadBackup, listLangNames,
@@ -313,7 +313,8 @@ function resetSection(redraw) {
         danger: true,
       });
       if (!ok) return;
-      update((s) => { s.words = s.words.map(resetProgress); });
+      const now = new Date();
+      update((s) => { s.words = s.words.map((w) => resetProgress(w, now)); });
       toast('Прогресс сброшен', { type: 'success' });
       redraw();
     },
@@ -385,8 +386,9 @@ function openDeleteSheet(redraw) {
     });
     if (!ok) return;
     update((s) => {
-      const ids = new Set(removed.map((w) => w.id));
-      s.words = s.words.filter((w) => !ids.has(w.id));
+      const r = removeWords(s.words, s.tombstones, removed.map((w) => w.id));
+      s.words = r.words;
+      s.tombstones = r.tombstones;
     });
     toast(`Удалено: ${words3(removed.length)}`, { type: 'success' });
     redraw();

@@ -3,7 +3,7 @@
 // downloadBackup() и applyBackup() внизу файла.
 //
 // Файл бэкапа:
-//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], settings: {...} }
+//   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...], settings: {...} }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
 //   { format: 'balabolka-list', version: 1, exportedAt, words: [{ word, translations, transcription, categories, example, lang }] }
 
@@ -12,6 +12,7 @@ import { wordKey, mergeLists, normalizeWord, cleanText, splitList, LANGS } from 
 import { mergeImport } from './importer.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
+import { mergeTombstones } from './dict.js';
 
 export const BACKUP_FORMAT = 'balabolka-backup';
 export const LIST_FORMAT = 'balabolka-list';
@@ -37,6 +38,7 @@ export function makeBackup(state, theme = null, now = new Date()) {
     version: state.version ?? SCHEMA_VERSION,
     exportedAt: new Date(now).toISOString(),
     words: state.words,
+    tombstones: state.tombstones || [],
     settings: state.settings,
   };
   if (theme) out.theme = theme;
@@ -74,7 +76,7 @@ function validWord(w) {
 /**
  * Разобрать текст файла. Ничего не меняет.
  * Возвращает:
- *   { ok: true, kind: 'backup', words, settings, theme, version, exportedAt, skipped }
+ *   { ok: true, kind: 'backup', words, tombstones, settings, theme, version, exportedAt, skipped }
  *   { ok: true, kind: 'list', items: [{ lang, items: [...] }], total, skipped }
  *   { ok: false, error } — понятная ошибка для пользователя
  * Бэкап старой версии схемы мигрируется (store.migrate); theme — null, если в файле её нет.
@@ -121,6 +123,7 @@ export function parseBackup(text) {
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
     theme: isTheme(data.theme) ? data.theme : null,
     words,
+    tombstones: mergeTombstones(Array.isArray(data.tombstones) ? data.tombstones : []),
     settings: pickSettings(migrated.settings),
     skipped,
   };
@@ -174,17 +177,21 @@ const time = (iso) => {
 /**
  * «Объединить»: новые слова добавляются; для совпадающих (тот же ключ model.wordKey)
  * берётся вариант с более свежей датой повторения (lastReviewedAt), категории объединяются.
- * При равных датах остаётся текущее слово. id остаётся текущий.
- * @returns {{ words, added, updated, kept }}
- *   updated — у скольких совпавших взят вариант из файла, kept — у скольких остался свой.
+ * При равных датах повторения решает более свежий updatedAt, при равных и тех — остаётся
+ * текущее слово. id остаётся текущий. Если слово изменилось (взят вариант из файла или
+ * добавились категории) — updatedAt = now.
+ * @returns {{ words, added, updated, kept, idMap }}
+ *   updated — у скольких совпавших взят вариант из файла, kept — у скольких остался свой,
+ *   idMap — Map(id из файла → id здесь) для совпавших слов с разными id.
  */
-export function mergeBackupWords(current, incoming) {
+export function mergeBackupWords(current, incoming, now = new Date()) {
   const words = current.slice();
   const index = new Map();
   words.forEach((w, i) => index.set(wordKey(w), i));
   let added = 0;
   let updated = 0;
   let kept = 0;
+  const idMap = new Map();
   for (const inc of incoming) {
     const key = wordKey(inc);
     if (!index.has(key)) {
@@ -195,35 +202,50 @@ export function mergeBackupWords(current, incoming) {
     }
     const i = index.get(key);
     const cur = words[i];
-    const fresher = time(inc.lastReviewedAt) > time(cur.lastReviewedAt);
+    if (inc.id && inc.id !== cur.id) idMap.set(inc.id, cur.id);
+    const ti = time(inc.lastReviewedAt);
+    const tc = time(cur.lastReviewedAt);
+    const fresher = ti > tc || (ti === tc && time(inc.updatedAt) > time(cur.updatedAt));
     const base = fresher ? inc : cur;
-    words[i] = { ...base, id: cur.id, categories: mergeLists(cur.categories, inc.categories) };
+    const categories = mergeLists(cur.categories, inc.categories);
+    const changed = fresher || categories.length !== (cur.categories || []).length;
+    words[i] = { ...base, id: cur.id, categories };
+    if (changed) words[i].updatedAt = new Date(now).toISOString();
     if (fresher) updated += 1; else kept += 1;
   }
-  return { words, added, updated, kept };
+  return { words, added, updated, kept, idMap };
 }
 
 /**
  * Новое состояние после загрузки бэкапа. mode: 'merge' | 'replace'.
  * - replace: слова и настройки из файла (недостающие настройки — по умолчанию); meta остаётся своя.
+ *   Слова, которых нет в файле, получают надгробия.
  * - merge: слова объединяются (mergeBackupWords), настройки остаются свои.
+ * Надгробия из файла добавляются к своим в обоих режимах. Пока они только хранятся:
+ * слово, удалённое здесь, из бэкапа возвращается (их учтёт синхронизация).
  * Возвращает { state, stats }.
  */
-export function applyBackupToState(state, parsed, mode) {
+export function applyBackupToState(state, parsed, mode, now = new Date()) {
+  const fileGraves = parsed.tombstones || [];
   if (mode === 'replace') {
+    const incomingIds = new Set(parsed.words.map((w) => w.id));
+    const deletedAt = new Date(now).toISOString();
+    const gone = state.words.filter((w) => !incomingIds.has(w.id)).map((w) => ({ id: w.id, deletedAt }));
     return {
       state: {
         ...state,
         version: SCHEMA_VERSION,
         words: parsed.words.slice(),
+        tombstones: mergeTombstones(state.tombstones, [...fileGraves, ...gone])
+          .filter((t) => !incomingIds.has(t.id)),
         settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
       },
       stats: { added: parsed.words.length, updated: 0, kept: 0, removed: state.words.length },
     };
   }
-  const r = mergeBackupWords(state.words, parsed.words);
+  const r = mergeBackupWords(state.words, parsed.words, now);
   return {
-    state: { ...state, words: r.words },
+    state: { ...state, words: r.words, tombstones: mergeTombstones(state.tombstones, fileGraves) },
     stats: { added: r.added, updated: r.updated, kept: r.kept, removed: 0 },
   };
 }
@@ -326,6 +348,7 @@ export function applyBackup(parsed, mode) {
   update((s) => {
     s.version = next.version;
     s.words = next.words;
+    s.tombstones = next.tombstones;
     s.settings = next.settings;
   });
   if (parsed.theme) setTheme(parsed.theme);

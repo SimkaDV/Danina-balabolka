@@ -3,7 +3,7 @@ import { createWord, STATUS } from '../js/model.js';
 import { WHICH } from '../js/srs.js';
 import {
   foldText, matchesQuery, filterDictionary, sortWords, SORT, listLangs, listCategories,
-  plural, countLabel, daysAgo, relativeDay, formatDate, applyEdit,
+  plural, countLabel, daysAgo, relativeDay, formatDate, applyEdit, removeWords, mergeTombstones,
 } from '../js/dict.js';
 
 const NOW = new Date(2026, 11, 17, 12, 0);
@@ -170,5 +170,34 @@ group('dict: правка слова', () => {
   });
   test('неизвестный id', () => {
     assert.notOk(applyEdit(words, 'zzz', { word: 'a', translations: 'b' }).ok);
+  });
+});
+
+group('dict: надгробия и updatedAt', () => {
+  const T0 = new Date('2026-12-01T10:00:00.000Z');
+  const T1 = new Date('2026-12-02T10:00:00.000Z');
+  test('removeWords: слова уходят, остаются надгробия', () => {
+    const words = [createWord({ id: 'a', word: 'a', translations: 'а' }, T0), createWord({ id: 'b', word: 'b', translations: 'б' }, T0)];
+    const r = removeWords(words, [], ['a'], T1);
+    assert.deepEqual(r.words.map((w) => w.id), ['b']);
+    assert.deepEqual(r.tombstones, [{ id: 'a', deletedAt: T1.toISOString() }]);
+    assert.equal(r.removed, 1);
+    assert.equal(words.length, 2, 'исходный массив не меняется');
+  });
+  test('removeWords: неизвестный id — ничего не удаляется', () => {
+    const words = [createWord({ id: 'a', word: 'a', translations: 'а' }, T0)];
+    const r = removeWords(words, [{ id: 'z', deletedAt: T0.toISOString() }], ['nope'], T1);
+    assert.equal(r.words.length, 1);
+    assert.equal(r.tombstones.length, 1);
+  });
+  test('mergeTombstones: при повторе — более поздняя дата', () => {
+    const r = mergeTombstones([{ id: 'a', deletedAt: T1.toISOString() }], [{ id: 'a', deletedAt: T0.toISOString() }]);
+    assert.deepEqual(r, [{ id: 'a', deletedAt: T1.toISOString() }]);
+  });
+  test('applyEdit обновляет updatedAt', () => {
+    const words = [createWord({ id: 'a', word: 'dog', translations: 'собака' }, T0)];
+    assert.equal(words[0].updatedAt, T0.toISOString());
+    const r = applyEdit(words, 'a', { word: 'dog', translations: 'пёс' }, T1);
+    assert.equal(r.word.updatedAt, T1.toISOString());
   });
 });

@@ -2,7 +2,7 @@
 import { getState, update } from '../store.js';
 import { LANGS } from '../model.js';
 import { LEARNED_STREAK, nextDueAt, isDue } from '../srs.js';
-import { applyEdit, relativeDay, formatDate } from '../dict.js';
+import { applyEdit, removeWords, relativeDay, formatDate } from '../dict.js';
 import { h, icon, toast, confirmDialog } from './dom.js';
 import { backHead } from './stub.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
@@ -141,7 +141,7 @@ export function render({ params, navigate }) {
     let hard = false;
     const ok = update((s) => {
       const w = s.words.find((x) => x.id === id);
-      if (w) { w.hard = !w.hard; hard = w.hard; }
+      if (w) { w.hard = !w.hard; hard = w.hard; w.updatedAt = new Date().toISOString(); }
     });
     if (!ok) return;
     toast(hard ? 'Отмечено как трудное' : 'Метка «трудное» снята');
@@ -159,7 +159,11 @@ export function render({ params, navigate }) {
       danger: true,
     });
     if (!yes) return;
-    const ok = update((s) => { s.words = s.words.filter((x) => x.id !== id); });
+    const ok = update((s) => {
+      const r = removeWords(s.words, s.tombstones, [id]);
+      s.words = r.words;
+      s.tombstones = r.tombstones;
+    });
     if (!ok) return;
     toast('Слово удалено');
     navigate(back.slice(1));

@@ -3,7 +3,7 @@
 // Чистые функции, без DOM и localStorage.
 
 import {
-  cleanText, normalizeText, dupKey, wordKey, splitList, mergeLists, createWord,
+  cleanText, normalizeText, dupKey, wordKey, splitList, mergeLists, createWord, toIso,
 } from './model.js';
 
 /** Промпт для нейросети: просит выдать слова строго в нашем формате. */
@@ -216,6 +216,7 @@ export function mergeImport(existingWords, items, { lang, category = '', now = n
         categories: mergeLists(old.categories, categories),
         transcription: old.transcription || it.transcription || '',
         example: old.example || it.example || '',
+        updatedAt: toIso(now),
       };
       updated += 1;
     } else {

@@ -2,7 +2,7 @@ import { group, test, assert } from './runner.js';
 import { createWord, STATUS } from '../js/model.js';
 import {
   applyAnswer, answerEffects, nextDueAt, isDue, intervalDays, dayKey, startOfDay,
-  filterWords, matchesWhich, RESULT, INTERVALS,
+  filterWords, matchesWhich, RESULT, INTERVALS, resetProgress,
 } from '../js/srs.js';
 
 const { CORRECT, WRONG, DONT_KNOW } = RESULT;
@@ -264,5 +264,23 @@ group('srs: фильтр слов для игры', () => {
   });
   test('неизвестный фильтр — ошибка', () => {
     assert.throws(() => matchesWhich(words[0], 'bogus', NOW));
+  });
+});
+
+group('srs: updatedAt', () => {
+  const T0 = new Date('2026-12-01T10:00:00.000Z');
+  const T1 = new Date('2026-12-02T10:00:00.000Z');
+  test('новое слово: updatedAt = дата добавления', () => {
+    assert.equal(createWord({ word: 'x', translations: 'y' }, T0).updatedAt, T0.toISOString());
+  });
+  test('ответ любого типа обновляет updatedAt', () => {
+    const w = createWord({ word: 'x', translations: 'y' }, T0);
+    for (const r of [RESULT.CORRECT, RESULT.WRONG, RESULT.DONT_KNOW]) {
+      assert.equal(applyAnswer(w, r, T1).updatedAt, T1.toISOString(), r);
+    }
+  });
+  test('resetProgress обновляет updatedAt', () => {
+    const w = createWord({ word: 'x', translations: 'y' }, T0);
+    assert.equal(resetProgress(w, T1).updatedAt, T1.toISOString());
   });
 });

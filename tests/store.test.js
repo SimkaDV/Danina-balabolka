@@ -3,12 +3,12 @@ import { migrate, load, SCHEMA_VERSION } from '../js/store.js';
 import { getTheme, setTheme, THEME_KEY, LEGACY_THEME_KEY } from '../js/theme.js';
 
 group('store: миграции', () => {
-  test('версия схемы — 2', () => {
-    assert.equal(SCHEMA_VERSION, 2);
+  test('версия схемы — 3', () => {
+    assert.equal(SCHEMA_VERSION, 3);
   });
-  test('1 → 2: слова получают полную модель', () => {
+  test('1 → 3: слова получают полную модель', () => {
     const s = migrate({ version: 1, words: [{ id: 'a', word: 'dog', translations: 'собака, пёс', lang: 'en' }] });
-    assert.equal(s.version, 2);
+    assert.equal(s.version, 3);
     const w = s.words[0];
     assert.equal(w.id, 'a');
     assert.deepEqual(w.translations, ['собака', 'пёс']);
@@ -23,8 +23,44 @@ group('store: миграции', () => {
   });
   test('данные текущей версии не меняются', () => {
     const word = { id: 'b', word: 'cat', status: 'learned', streak: 4 };
-    const s = migrate({ version: 2, words: [word] });
+    const s = migrate({ version: 3, words: [word] });
     assert.deepEqual(s.words[0], word);
+  });
+  test('2 → 3: updatedAt = последний ответ или дата добавления, source = null, надгробия', () => {
+    const s = migrate({
+      version: 2,
+      words: [
+        { id: 'a', word: 'dog', translations: ['собака'], lang: 'en', addedAt: '2026-01-01T10:00:00.000Z', lastReviewedAt: '2026-03-05T10:00:00.000Z', status: 'learning', streak: 1 },
+        { id: 'b', word: 'cat', translations: ['кошка'], lang: 'en', addedAt: '2026-02-01T10:00:00.000Z' },
+      ],
+      settings: { newPerGame: 20 },
+      meta: { lastBackupAt: '2026-03-01T00:00:00.000Z' },
+    });
+    assert.equal(s.version, 3);
+    assert.equal(s.words[0].updatedAt, '2026-03-05T10:00:00.000Z');
+    assert.equal(s.words[1].updatedAt, '2026-02-01T10:00:00.000Z');
+    assert.equal(s.words[0].source, null);
+    assert.equal(s.words[0].status, 'learning', 'прогресс не теряется');
+    assert.equal(s.words[0].streak, 1);
+    assert.deepEqual(s.tombstones, []);
+    assert.equal(s.settings.newPerGame, 20);
+    assert.equal(s.meta.lastBackupAt, '2026-03-01T00:00:00.000Z');
+    assert.ok(typeof s.meta.deviceId === 'string' && s.meta.deviceId.length > 5, 'deviceId');
+  });
+  test('deviceId не меняется при повторной миграции', () => {
+    const a = migrate({ version: 2, words: [] });
+    const b = migrate(JSON.parse(JSON.stringify(a)));
+    assert.equal(b.meta.deviceId, a.meta.deviceId);
+  });
+  test('битые надгробия отбрасываются, повторы склеиваются', () => {
+    const s = migrate({ version: 3, words: [], tombstones: [
+      { id: 'x', deletedAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'x', deletedAt: '2026-02-01T00:00:00.000Z' },
+      { id: '', deletedAt: '2026-02-01T00:00:00.000Z' },
+      { id: 'y' },
+      null,
+    ] });
+    assert.deepEqual(s.tombstones, [{ id: 'x', deletedAt: '2026-02-01T00:00:00.000Z' }]);
   });
 });
 

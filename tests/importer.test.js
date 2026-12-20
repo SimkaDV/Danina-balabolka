@@ -199,3 +199,18 @@ group('importer: тексты', () => {
     assert.deepEqual(it.categories, ['Еда']);
   });
 });
+
+group('importer: updatedAt', () => {
+  test('дубль при импорте получает updatedAt = now, новое слово — дату добавления', () => {
+    const T0 = new Date('2026-12-01T10:00:00.000Z');
+    const T1 = new Date('2026-12-05T10:00:00.000Z');
+    const old = createWord({ word: 'dog', translations: 'собака', lang: 'en' }, T0);
+    const r = mergeImport([old], [
+      { word: 'dog', translations: ['пёс'], categories: [], transcription: '', example: '' },
+      { word: 'cat', translations: ['кошка'], categories: [], transcription: '', example: '' },
+    ], { lang: 'en', now: T1 });
+    assert.equal(r.words[0].updatedAt, T1.toISOString());
+    assert.equal(r.words[1].updatedAt, T1.toISOString());
+    assert.equal(old.updatedAt, T0.toISOString(), 'исходное слово не меняется');
+  });
+});

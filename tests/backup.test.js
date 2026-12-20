@@ -265,3 +265,58 @@ group('сброс прогресса и удаление слов', () => {
     assert.deepEqual(r.keep.map((w) => w.word), ['bread', 'perro']);
   });
 });
+
+group('backup: схема 3 (updatedAt, надгробия)', () => {
+  const grave = (id, at = daysAgo(2)) => ({ id, deletedAt: at });
+  test('надгробия входят в бэкап и читаются обратно', () => {
+    const s = { ...state([mk('dog')]), tombstones: [grave('gone')] };
+    const b = makeBackup(s, null, NOW);
+    assert.deepEqual(b.tombstones, [grave('gone')]);
+    const p = parseBackup(JSON.stringify(b));
+    assert.deepEqual(p.tombstones, [grave('gone')]);
+  });
+  test('бэкап без надгробий (схема 2) → пустой список, слова получают updatedAt', () => {
+    const p = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 2, words: [{ id: 'a', word: 'dog', translations: ['собака'], lang: 'en', addedAt: daysAgo(3) }] }));
+    assert.ok(p.ok);
+    assert.deepEqual(p.tombstones, []);
+    assert.equal(p.words[0].updatedAt, daysAgo(3));
+    assert.equal(p.words[0].source, null);
+  });
+  test('бэкап новее приложения не принимается', () => {
+    const p = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: SCHEMA_VERSION + 1, words: [] }));
+    assert.notOk(p.ok);
+  });
+  test('при равной дате повторения решает более свежий updatedAt', () => {
+    const cur = mk('dog', { id: 'mine', lastReviewedAt: daysAgo(2), updatedAt: daysAgo(2), example: 'old' });
+    const inc = mk('dog', { id: 'theirs', lastReviewedAt: daysAgo(2), updatedAt: daysAgo(1), example: 'new' });
+    const r = mergeBackupWords([cur], [inc], NOW);
+    assert.equal(r.words[0].example, 'new');
+    assert.equal(r.words[0].id, 'mine');
+    assert.equal(r.updated, 1);
+    assert.equal(r.words[0].updatedAt, NOW.toISOString(), 'изменилось — updatedAt = now');
+    assert.equal(r.idMap.get('theirs'), 'mine');
+  });
+  test('ничего не изменилось — updatedAt свой', () => {
+    const cur = mk('dog', { lastReviewedAt: daysAgo(1), updatedAt: daysAgo(1) });
+    const inc = mk('dog', { lastReviewedAt: daysAgo(3), updatedAt: daysAgo(3) });
+    const r = mergeBackupWords([cur], [inc], NOW);
+    assert.equal(r.words[0].updatedAt, daysAgo(1));
+  });
+  test('«Заменить всё»: слова, которых нет в файле, получают надгробия', () => {
+    const keep = mk('dog', { id: 'k' });
+    const drop = mk('cat', { id: 'd' });
+    const s = { ...state([keep, drop]), tombstones: [grave('old')] };
+    const parsed = { words: [keep], tombstones: [grave('file')], settings: {} };
+    const r = applyBackupToState(s, parsed, 'replace', NOW);
+    const ids = r.state.tombstones.map((t) => t.id).sort();
+    assert.deepEqual(ids, ['d', 'file', 'old']);
+    assert.equal(r.state.tombstones.find((t) => t.id === 'd').deletedAt, NOW.toISOString());
+  });
+  test('«Объединить»: надгробия из файла добавляются, но слово, удалённое здесь, возвращается', () => {
+    const s = { ...state([]), tombstones: [grave('x')] };
+    const parsed = { words: [mk('dog', { id: 'x' })], tombstones: [grave('y')], settings: {} };
+    const r = applyBackupToState(s, parsed, 'merge', NOW);
+    assert.equal(r.state.words.length, 1);
+    assert.deepEqual(r.state.tombstones.map((t) => t.id).sort(), ['x', 'y']);
+  });
+});

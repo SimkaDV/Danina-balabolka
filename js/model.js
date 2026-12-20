@@ -76,12 +76,13 @@ export function mergeLists(a = [], b = []) {
   return splitList([...a, ...b]);
 }
 
-function newId() {
+/** Уникальный id (UUID, если браузер умеет). */
+export function newId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
   return `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function toIso(d) {
+export function toIso(d) {
   if (d == null) return null;
   const date = d instanceof Date ? d : new Date(d);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
@@ -109,7 +110,21 @@ export function createWord(fields = {}, now = new Date()) {
     streak: 0,             // верных подряд (не больше одного в день)
     totalCorrect: 0,
     totalWrong: 0,         // ошибки и «Не знаю»
+    updatedAt: toIso(fields.updatedAt) ?? toIso(fields.addedAt) ?? toIso(now), // любая правка или ответ
+    source: normalizeSource(fields.source), // откуда пришло: { listId, version } или null
   };
+}
+
+/** Источник слова: { listId: строка, version: целое ≥ 1 } или null. */
+export function normalizeSource(src) {
+  if (!src || typeof src !== 'object' || typeof src.listId !== 'string' || !src.listId) return null;
+  const v = Number(src.version);
+  return { listId: src.listId, version: Number.isInteger(v) && v > 0 ? v : 1 };
+}
+
+/** Отметить, что слово изменилось: НОВЫЙ объект с updatedAt = now. */
+export function touch(word, now = new Date()) {
+  return { ...word, updatedAt: toIso(now) };
 }
 
 /**
@@ -132,6 +147,9 @@ export function normalizeWord(raw = {}, now = new Date()) {
   w.lastReviewedAt = toIso(w.lastReviewedAt);
   w.lastCorrectAt = toIso(w.lastCorrectAt);
   w.streakDay = typeof w.streakDay === 'string' ? w.streakDay : null;
+  // Слова до схемы 3: последнее изменение — последний ответ, иначе дата добавления.
+  w.updatedAt = toIso(raw.updatedAt) ?? w.lastReviewedAt ?? w.addedAt;
+  w.source = normalizeSource(raw.source);
   for (const k of ['streak', 'totalCorrect', 'totalWrong']) {
     const n = Number(w[k]);
     w[k] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
