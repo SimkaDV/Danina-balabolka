@@ -46,6 +46,7 @@ const APP_FILES = [
   'js/langs/it.js',
   'js/langs/zh.js',
   'js/model.js',
+  'js/share.js',
   'js/speech.js',
   'js/srs.js',
   'js/store.js',

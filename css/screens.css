@@ -825,3 +825,30 @@ a.results-row:focus-visible { outline: 2px solid var(--text); outline-offset: 2p
 .results-actions__row .btn { padding: 0 var(--sp-3); }
 /* Кнопки сброса — в одну строку на 375px */
 .settings .btn--danger { font-size: var(--fs-md); padding: 0 var(--sp-4); }
+
+/* ---------- Выгрузка: поделиться словами ---------- */
+.share__intro { font-size: 15px; color: var(--text-muted); line-height: 1.4; margin-top: calc(-1 * var(--sp-2)); }
+.share-words { display: flex; flex-direction: column; gap: var(--sp-2); }
+.share-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 14px;
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.share-list:empty { display: none; }
+.share-list li + li { border-top: 1px solid var(--line); }
+.share-word {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.share-word input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.share-word__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.share-word__word { font-weight: 700; overflow-wrap: anywhere; }
+.share-word__trans { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.share textarea { width: 100%; }
