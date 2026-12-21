@@ -231,7 +231,7 @@ function loadSection(redraw) {
 
   const input = h('input', {
     type: 'file',
-    accept: '.json,application/json',
+    accept: '.json,application/json,.txt,text/plain',
     class: 'visually-hidden',
     id: 'backup-file',
     onChange: async (e) => {
