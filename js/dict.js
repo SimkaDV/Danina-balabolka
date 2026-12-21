@@ -29,12 +29,13 @@ function langFold(s, code) {
   return t;
 }
 
-/** Строка, по которой ищем: слово (и по правилам языка), переводы, транскрипция (пиньинь). */
+/** Строка, по которой ищем: слово, переводы, транскрипция (пиньинь) — и по правилам языка. */
 export function searchText(w) {
   const src = `${w.word}\u0001${(w.translations || []).join('\u0001')}\u0001${w.transcription || ''}\u0001${w.lang}`;
   const hit = haystacks.get(w);
   if (hit && hit.src === src) return hit.text;
-  const parts = [w.word, langFold(w.word, w.lang), ...(w.translations || []), w.transcription || ''];
+  const tr = w.transcription || '';
+  const parts = [w.word, langFold(w.word, w.lang), ...(w.translations || []), tr, tr && langFold(tr, w.lang)];
   const text = parts.map(foldText).join(' \u0001 ');
   haystacks.set(w, { src, text });
   return text;
@@ -83,7 +84,6 @@ export function sortWords(words, sort = SORT.NEWEST) {
 export function filterDictionary(words, { query = '', lang = '', which = WHICH.ALL, categories = [], sort = SORT.NEWEST } = {}, now = new Date()) {
   const q = foldText(query);
   const byFilters = filterWords(words, { lang, which, categories }, now);
-  // Запрос тоже по правилам языка слова (matchesQuery): «اسئلة» находит «أسئلة», «كِتَاب» — «كتاب»
   const found = q ? byFilters.filter((w) => matchesQuery(w, query)) : byFilters;
   return sortWords(found, sort);
 }

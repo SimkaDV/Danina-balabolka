@@ -705,6 +705,11 @@
 .game-fail__answer { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-md); overflow-wrap: anywhere; }
 .game-fail__line { font-size: 15px; overflow-wrap: anywhere; }
 .game-fail__example { font-style: italic; }
+/* Иероглифы и арабское письмо курсивом не бывают: браузер наклоняет их искусственно */
+.word-hero__example:lang(zh),
+.word-hero__example:lang(ar),
+.game-fail__example:lang(zh),
+.game-fail__example:lang(ar) { font-style: normal; }
 .game-fail__note { font-size: 13px; }
 .game-fail .btn { margin-top: var(--sp-1); }
 .game-fail__speak { background: var(--surface); color: var(--on-error-bg); }
