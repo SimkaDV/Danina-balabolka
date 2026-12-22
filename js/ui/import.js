@@ -1,14 +1,17 @@
 // Импорт слов: мастер из 3 шагов на одном экране.
 // 1) язык и промпт под него → 2) вставить ответ или загрузить .txt/.csv → 3) общая категория.
+// Файл выгрузки (.json — бэкап или список для обмена) добавляется сразу: язык и категории в нём уже есть.
 // Язык выбирается в начале: от него зависит промпт (транскрипция, пример строки).
 import { getState, update, updateUsage } from '../store.js';
 import { addImport, VIA } from '../usage.js';
 import { LANGS } from '../model.js';
 import { getLang, langName, detectScript, transcriptionLabel } from '../langs.js';
 import {
-  buildImportPrompt, parseText, decodeBytes, isSupportedFile, previewImport, mergeImport, pluralWords,
+  buildImportPrompt, parseText, decodeBytes, isSupportedFile, isJsonFile, previewImport, mergeImport, pluralWords,
 } from '../importer.js';
+import { parseBackup } from '../backup.js';
 import { h, icon, toast } from './dom.js';
+import { confirmAndApply } from './load-file.js';
 import { backHead } from './stub.js';
 
 export const screenClass = 'screen--import';
@@ -103,24 +106,30 @@ export function render({ navigate }) {
 
   const fileInput = h('input', {
     type: 'file',
-    accept: '.txt,.csv,text/plain,text/csv',
+    accept: '.txt,.csv,.json,text/plain,text/csv,application/json',
     class: 'visually-hidden',
     tabindex: '-1',
     'aria-hidden': 'true',
   });
   const fileBtn = h('button', { class: 'btn btn--outline btn--sm', type: 'button' },
-    icon('upload', 18, 2.2), 'или загрузить .txt / .csv');
+    icon('upload', 18, 2.2), 'или загрузить файл');
   fileBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
     if (!isSupportedFile(file.name)) {
-      toast('Подходят только файлы .txt и .csv', { type: 'error' });
+      toast('Подходят только файлы .txt, .csv и .json', { type: 'error' });
       return;
     }
     try {
       const text = decodeBytes(await file.arrayBuffer());
+      if (isJsonFile(file.name, text)) {
+        const parsed = parseBackup(text);
+        if (!parsed.ok) toast(parsed.error, { type: 'error', duration: 4000 });
+        else if (await confirmAndApply(parsed, file.name)) navigate('/dict');
+        return;
+      }
       st.text = text;
       st.fileName = file.name;
       textarea.value = text;
@@ -142,6 +151,7 @@ export function render({ navigate }) {
       h('label', { class: 'import-step__title', id: 'imp-s2', for: 'imp-paste' }, 'Вставь ответ нейросети'),
       textarea,
       h('div', { class: 'import-file' }, fileBtn, fileInput),
+      h('p', { class: 'import-step__text' }, '.txt, .csv или .json: список от одногруппника, бэкап'),
       fileNote,
       stats,
       langGuess,

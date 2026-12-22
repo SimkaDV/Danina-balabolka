@@ -2,14 +2,15 @@
 import { langName } from '../langs.js';
 import { getState, update, storageEstimate, getCorrupt, clearCorrupt } from '../store.js';
 import { resetProgress } from '../srs.js';
-import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay, formatDate } from '../dict.js';
+import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay } from '../dict.js';
 import { decodeBytes } from '../importer.js';
 import {
-  REMINDER_OPTIONS, parseBackup, applyBackup, downloadBackup, listLangNames, downloadText, corruptFileName,
+  REMINDER_OPTIONS, parseBackup, downloadBackup, downloadText, corruptFileName,
 } from '../backup.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
 import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
 import { installHint } from './install.js';
+import { confirmAndApply } from './load-file.js';
 
 export const screenClass = 'screen--settings';
 
@@ -251,50 +252,9 @@ function loadSection(redraw) {
         toast(parsed.error, { type: 'error', duration: 4000 });
         return;
       }
-      await applyParsed(parsed, file.name);
+      if (await confirmAndApply(parsed, file.name, mode)) redraw();
     },
   });
-
-  async function applyParsed(parsed, fileName) {
-    const st = getState();
-    const skipped = parsed.skipped ? ` Пропущено битых записей: ${parsed.skipped}.` : '';
-    if (parsed.kind === 'list') {
-      const ok = await confirmDialog({
-        title: 'Добавить слова из списка?',
-        text: `В файле «${fileName}» — список для обмена: ${words3(parsed.total)} (${listLangNames(parsed)}) без прогресса. Он всегда добавляется к словарю, как импорт: новые слова появятся, у совпадающих обновится перевод.${skipped}`,
-        ok: 'Добавить',
-      });
-      if (!ok) return;
-      const r = applyBackup(parsed, 'merge');
-      toast(`Добавлено ${r.added}, обновлено ${r.updated}`, { type: 'success' });
-      redraw();
-      return;
-    }
-
-    const when = parsed.exportedAt ? ` от ${formatDate(parsed.exportedAt)}` : '';
-    const themeNote = parsed.theme ? ` Оформление станет «${THEMES.find((t) => t.id === parsed.theme).name}».` : '';
-    if (mode === 'replace') {
-      const ok = await confirmDialog({
-        title: 'Заменить всё?',
-        text: `Сейчас в словаре ${words3(st.words.length)} — они удалятся. Вместо них будет ${words3(parsed.words.length)} из бэкапа${when}.${themeNote}${skipped} Отменить это нельзя.`,
-        ok: 'Заменить всё',
-        danger: true,
-      });
-      if (!ok) return;
-    } else {
-      const ok = await confirmDialog({
-        title: 'Объединить с бэкапом?',
-        text: `В бэкапе${when} ${words3(parsed.words.length)}. Новые добавятся, у совпадающих останется более свежий прогресс.${themeNote}${skipped}`,
-        ok: 'Объединить',
-      });
-      if (!ok) return;
-    }
-    const r = applyBackup(parsed, mode);
-    toast(mode === 'replace'
-      ? `Готово: в словаре ${words3(getState().words.length)}`
-      : `Добавлено ${r.added}, обновлено ${r.updated}, без изменений ${r.kept}`, { type: 'success', duration: 3500 });
-    redraw();
-  }
 
   return h('section', { class: 'settings-group', 'aria-labelledby': 'load-label' },
     h('h2', { class: 'settings-group__label', id: 'load-label' }, 'Загрузить файл'),
