@@ -5,11 +5,13 @@ import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { appReady } from './splash.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 import { prepareSlide, stopSlide } from './ui/slide.js';
+import { startTracking, trackError } from './ui/track.js';
 
 import * as home from './ui/home.js';
 import * as dictionary from './ui/dictionary.js';
 import * as wordCard from './ui/word.js';
 import * as exportScreen from './ui/export.js';
+import * as report from './ui/report.js';
 import * as settings from './ui/settings.js';
 import * as importScreen from './ui/import.js';
 import * as gameSetup from './ui/game-setup.js';
@@ -25,6 +27,7 @@ const ROUTES = {
   '/dict':       { screen: dictionary,   title: 'Словарь',         tab: 'dict' },
   '/word':       { screen: wordCard,     title: 'Слово',           tab: 'dict' }, // #/word/<id>
   '/export':     { screen: exportScreen, title: 'Выгрузка',        tab: 'export' },
+  '/report':     { screen: report,       title: 'Сервисная выгрузка', tab: 'export' },
   '/settings':   { screen: settings,     title: 'Настройки',       tab: 'settings' },
   '/import':     { screen: importScreen, title: 'Импорт слов',     tab: 'dict' },
   '/game-setup': { screen: gameSetup,    title: 'Настройка игры',  tab: 'home' },
@@ -137,6 +140,7 @@ function render({ keepScroll = false } = {}) {
     cleanup = route.screen.destroy || null;
   } catch (err) {
     console.error('[router] ошибка экрана', path, err);
+    trackError(err);
     mount(screenEl, h('div', { class: 'empty' },
       h('div', { class: 'empty__title' }, 'Что-то пошло не так'),
       h('p', null, 'Попробуй вернуться на главную.'),
@@ -163,6 +167,7 @@ function onExternalChange() {
 
 async function start() {
   await init();
+  startTracking();
   watchOtherTabs();
   window.addEventListener('store:external', onExternalChange);
   // Тему выбрали в другой вкладке — применяем и здесь.

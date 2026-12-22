@@ -852,3 +852,41 @@ a.results-row:focus-visible { outline: 2px solid var(--text); outline-offset: 2p
 .share-word__word { font-weight: 700; overflow-wrap: anywhere; }
 .share-word__trans { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
 .share textarea { width: 100%; }
+
+/* ---------- Сервисная выгрузка (отчёт тестера) ---------- */
+.service-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 60px;
+  padding: 8px 14px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+  color: var(--on-tint);
+  text-decoration: none;
+}
+.service-link + .share__intro { margin-top: 0; }
+.service-link__icon, .service-link__arrow { flex: none; display: flex; }
+.service-link__arrow svg { transform: rotate(180deg); }
+.service-link__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.service-link__title { font-weight: 700; }
+.service-link__note { font-size: 13px; }
+
+.report { gap: var(--sp-4); }
+.report__intro { font-size: 15px; color: var(--text-muted); line-height: 1.4; }
+.report textarea { width: 100%; }
+.report__check { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); cursor: pointer; }
+.report__check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.report__file summary { display: flex; align-items: center; min-height: var(--tap); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.report__json {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1.5px solid var(--surface-border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.report__actions { display: flex; flex-direction: column; gap: 10px; }

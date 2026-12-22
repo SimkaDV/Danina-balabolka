@@ -4,7 +4,8 @@
 //
 // Файл бэкапа:
 //   { format: 'balabolka-backup', version, exportedAt, theme, words: [...], tombstones: [...],
-//     journal: [{ at, wordId, lang, dir, mode, result, first }], settings: {...} }
+//     journal: [{ at, wordId, lang, dir, mode, result, first }], settings: {...},
+//     usage: {...} — статистика для сервисной выгрузки, см. usage.js }
 // Список для обмена (2-й этап, вкладка «Выгрузка») — слова без прогресса:
 //   { format: 'balabolka-list', version: 2, listId, listVersion, exportedAt,
 //     words: [{ word, translations, transcription, categories, example, lang }] }
@@ -15,10 +16,12 @@
 import { langName } from './langs.js';
 import {
   SCHEMA_VERSION, DEFAULT_SETTINGS, migrate, getState, update, getJournal, replaceJournal,
+  getUsage, updateUsage,
 } from './store.js';
 import { normalizeEntry, mergeJournals } from './journal.js';
 import { wordKey, mergeLists, normalizeWord, cleanText, splitList, newId, normalizeSource } from './model.js';
 import { mergeImport } from './importer.js';
+import { normalizeUsage, mergeUsage, addImport, VIA } from './usage.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { dayKey, startOfDay } from './srs.js';
 import { mergeTombstones } from './dict.js';
@@ -49,7 +52,7 @@ export function backupFileName(now = new Date()) {
  * Собрать бэкап: все слова с прогрессом, надгробия, журнал ответов, настройки, тема.
  * meta (даты бэкапа, persist, deviceId) не входит.
  */
-export function makeBackup(state, theme = null, now = new Date(), journal = []) {
+export function makeBackup(state, theme = null, now = new Date(), journal = [], usage = null) {
   const out = {
     format: BACKUP_FORMAT,
     version: state.version ?? SCHEMA_VERSION,
@@ -60,6 +63,7 @@ export function makeBackup(state, theme = null, now = new Date(), journal = []) 
     settings: state.settings,
   };
   if (theme) out.theme = theme;
+  if (usage) out.usage = usage;
   return out;
 }
 
@@ -99,7 +103,7 @@ function validWord(w) {
 /**
  * Разобрать текст файла. Ничего не меняет.
  * Возвращает:
- *   { ok: true, kind: 'backup', words, tombstones, journal, settings, theme, version, exportedAt, skipped }
+ *   { ok: true, kind: 'backup', words, tombstones, journal, settings, theme, usage, version, exportedAt, skipped }
  *   { ok: true, kind: 'list', groups: [{ lang, items: [...] }], total, skipped, source }
  *     source — { listId, version } или null (список версии 1)
  *   { ok: false, error } — понятная ошибка для пользователя
@@ -150,6 +154,7 @@ export function parseBackup(text) {
     tombstones: mergeTombstones(Array.isArray(data.tombstones) ? data.tombstones : []),
     journal: mergeJournals([], (Array.isArray(data.journal) ? data.journal : []).map(normalizeEntry).filter(Boolean)),
     settings: pickSettings(migrated.settings),
+    usage: isObj(data.usage) ? normalizeUsage(data.usage) : null,
     skipped,
   };
 }
@@ -336,7 +341,7 @@ export function backupReminder(state, now = new Date()) {
 /** Скачать бэкап (Blob + ссылка) и запомнить дату. Возвращает имя файла. */
 export function downloadBackup(now = new Date()) {
   const state = getState();
-  const data = makeBackup(state, getTheme(), now, getJournal());
+  const data = makeBackup(state, getTheme(), now, getJournal(), getUsage());
   const name = backupFileName(now);
   downloadJson(data, name);
   update((s) => {
@@ -378,6 +383,10 @@ export function applyBackup(parsed, mode) {
       s.words = r.words;
       stats = { kind: 'list', added: r.added, updated: r.updated, kept: 0, removed: 0, theme: null };
     });
+    updateUsage((u) => addImport(u, {
+      lang: parsed.groups.map((g) => g.lang).join(','), via: VIA.LIST, recognized: parsed.total, skipped: parsed.skipped,
+      added: stats.added, updated: stats.updated,
+    }));
     return stats;
   }
   const { state: next, stats, journal } = applyBackupToState(getState(), parsed, mode, new Date(), getJournal());
@@ -388,6 +397,8 @@ export function applyBackup(parsed, mode) {
     s.settings = next.settings;
   });
   replaceJournal(journal);
+  // И при «Заменить всё» объединяем: это сведения о том, как пользуются, а не о словах
+  if (parsed.usage) updateUsage((u) => mergeUsage(u, parsed.usage));
   if (parsed.theme) setTheme(parsed.theme);
   return { kind: 'backup', ...stats, theme: parsed.theme };
 }
