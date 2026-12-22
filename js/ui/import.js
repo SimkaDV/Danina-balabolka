@@ -11,6 +11,7 @@ import {
 } from '../importer.js';
 import { parseBackup } from '../backup.js';
 import { h, icon, toast } from './dom.js';
+import { scrollArea } from './scroll-area.js';
 import { confirmAndApply } from './load-file.js';
 import { backHead } from './stub.js';
 
@@ -98,6 +99,7 @@ export function render({ navigate }) {
     autocapitalize: 'off',
     autocomplete: 'off',
   });
+  const textArea = scrollArea(textarea);
   textarea.addEventListener('input', () => {
     st.text = textarea.value;
     st.fileName = '';
@@ -133,6 +135,7 @@ export function render({ navigate }) {
       st.text = text;
       st.fileName = file.name;
       textarea.value = text;
+      textArea.refresh();
       reparse();
     } catch (err) {
       console.error('[import] не удалось прочитать файл', err);
@@ -149,7 +152,7 @@ export function render({ navigate }) {
     h('span', { class: 'import-step__num', 'aria-hidden': 'true' }),
     h('div', { class: 'import-step__body' },
       h('label', { class: 'import-step__title', id: 'imp-s2', for: 'imp-paste' }, 'Вставь ответ нейросети'),
-      textarea,
+      textArea,
       h('div', { class: 'import-file' }, fileBtn, fileInput),
       h('p', { class: 'import-step__text' }, '.txt, .csv или .json: список от одногруппника, бэкап'),
       fileNote,

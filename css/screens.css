@@ -36,6 +36,7 @@
 }
 .home-hero :focus-visible { outline-color: var(--on-accent); }
 .home-langs { align-self: stretch; }
+.home-langs button { padding: 0 12px; }
 
 .home-section { display: flex; flex-direction: column; gap: 10px; }
 .home-section__title { font-size: var(--fs-h2); font-weight: 700; }
@@ -350,7 +351,8 @@
   align-items: flex-start;
   gap: var(--sp-2);
 }
-.import-step__body > .field, .import-textarea { align-self: stretch; }
+.import-step__body > .field { align-self: stretch; }
+.import-step .scroll-area { --thumb-inset: 8px; }
 .import-step__title { font-size: var(--fs-md); font-weight: 700; line-height: 1.3; min-height: 28px; display: flex; align-items: center; }
 .import-step__text { font-size: var(--fs-sm); color: var(--text-muted); }
 .import-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-sm); }

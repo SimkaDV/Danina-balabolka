@@ -100,16 +100,40 @@
    --seg — номер выбранной кнопки, --seg-n — сколько их */
 .segmented {
   --seg-gap: 4px;
+  min-width: 0;
+  border-radius: var(--r-input);
+  background: var(--soft);
+}
+/* Не помещается – листается вбок; край, за которым есть ещё варианты, тает */
+.segmented__scroll {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: inherit;
+  scrollbar-width: none;
+}
+.segmented__scroll::-webkit-scrollbar { display: none; }
+.segmented__scroll.has-before { --fade-l: 28px; }
+.segmented__scroll.has-after { --fade-r: 28px; }
+.segmented__scroll.has-before, .segmented__scroll.has-after {
+  -webkit-mask-image: linear-gradient(to right, transparent, black var(--fade-l), black calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, black var(--fade-l), black calc(100% - var(--fade-r)), transparent);
+}
+/* Все варианты одной ширины – по самому длинному: на этом держится расчёт места капли */
+.segmented__track {
   position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--seg-gap);
+  width: max-content;
+  min-width: 100%;
   padding: var(--seg-gap);
-  border-radius: var(--r-input);
-  background: var(--soft);
 }
 .segmented button {
+  padding: 0 6px;
+  white-space: nowrap;
   position: relative; /* над каплей */
   min-height: 40px;
   border: 0;
@@ -370,6 +394,24 @@
 .field--soft { background: var(--soft); border-color: transparent; }
 .field--area { align-items: stretch; padding: 10px 14px; }
 .field textarea { resize: vertical; min-height: 72px; line-height: 1.45; }
+
+/* Многострочное поле с видимым бегунком (js/ui/scroll-area.js): iPhone свой показывает
+   только во время прокрутки и не даёт его оформить */
+.scroll-area { position: relative; flex: 1; align-self: stretch; min-width: 0; display: flex; }
+.scroll-area textarea { scrollbar-width: none; }
+.scroll-area textarea::-webkit-scrollbar { display: none; }
+.scroll-area__thumb {
+  position: absolute;
+  top: var(--thumb-inset, 0px);
+  right: var(--thumb-right, 3px);
+  width: 6px;
+  border-radius: 6px;
+  background: var(--scroll-thumb);
+  touch-action: none;
+}
+.scroll-area__thumb::after { content: ""; position: absolute; inset: 0 -4px; } /* легче схватить */
+.scroll-area__thumb:hover { background: var(--scroll-thumb-hover); }
+.field--area .scroll-area { --thumb-right: -10px; }
 
 /* Подпись, подсказка и ошибка формы */
 .form-row { display: flex; flex-direction: column; gap: 6px; }
