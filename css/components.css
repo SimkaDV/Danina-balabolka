@@ -431,3 +431,26 @@
   color: transparent;
 }
 .sheet-option[aria-checked="true"] .sheet-option__check { background: var(--accent); box-shadow: none; color: var(--on-accent); }
+
+/* Заставка с живым лого (js/splash.js). Цвета — из темы: в «Лесу» рот терракотовый, лучи жёлтые */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: var(--safe-top) var(--sp-3) var(--safe-bottom);
+  border: 0;
+  background: var(--bg);
+  transition: opacity 240ms ease-out;
+}
+.splash:focus-visible { outline-offset: -6px; }
+.splash.is-leaving { opacity: 0; pointer-events: none; }
+.splash__logo { width: 100%; max-width: var(--max-w); height: auto; fill: var(--text); }
+.splash__o { fill: none; stroke: var(--text); }
+.splash__mouth { fill: var(--error); }
+.splash__tongue { fill: var(--error-bg); }
+.splash__teeth { fill: var(--surface); }
+.splash__ray { fill: none; stroke: var(--highlight); stroke-linecap: round; }

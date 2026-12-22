@@ -20,3 +20,4 @@ import './langs/ar.test.js';
 import './results.test.js';
 import './backup.test.js';
 import './share.test.js';
+import './splash.test.js';
