@@ -275,6 +275,8 @@
   transition: left var(--drop-lead), right var(--drop-tail);
 }
 .tabbar[data-dir="right"] .tabbar__drop { transition: right var(--drop-lead), left var(--drop-tail); }
+.tabbar.is-dragging .tabbar__drop { transition: none; } /* едет за пальцем */
+.tabbar.is-between .tabbar__item[aria-current="page"] svg { color: var(--nav-inactive); transition-delay: 0ms; }
 
 /* ---------- Заглушка ---------- */
 .empty {

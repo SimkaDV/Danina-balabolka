@@ -5,6 +5,7 @@ import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { appReady } from './splash.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 import { prepareSlide, stopSlide } from './ui/slide.js';
+import { enableSwipe } from './ui/swipe.js';
 import { startTracking, trackError } from './ui/track.js';
 
 import * as home from './ui/home.js';
@@ -82,7 +83,12 @@ function renderTabbar(activeTab) {
   const index = tabIndex(activeTab);
   const prev = Number(tabbarEl.style.getPropertyValue('--tab') || index);
   if (index !== prev) tabbarEl.dataset.dir = index > prev ? 'right' : 'left';
+  tabbarEl.classList.remove('is-dragging', 'is-between');
   tabbarEl.style.setProperty('--tab', index);
+  markTab(activeTab);
+}
+
+function markTab(activeTab) {
   for (const el of tabbarEl.querySelectorAll('.tabbar__item')) {
     if (el.dataset.tab === activeTab) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
@@ -93,7 +99,54 @@ let cleanup = null;
 let shownTab = null;      // вкладка на экране; null — меню скрыто (игра) или ещё ничего не показано
 let swipedBack = false;   // браузер уже сам показал переход (жест «назад» на iPhone)
 
-function render({ keepScroll = false } = {}) {
+const screenClass = (route, path) => [
+  'screen', route.screen.screenClass, tabAt(path) >= 0 && 'screen--swipe',
+].filter(Boolean).join(' ');
+
+/** Номер вкладки, если открыт её главный экран; -1 — вложенный (карточка, импорт) или игра. */
+const tabAt = (path) => TABS.findIndex((t) => t.href === '#' + path);
+
+/** Листание вкладок пальцем. Только на главных экранах вкладок: во вложенных может быть недописанное. */
+let ready = null; // { [path]: node } — соседние экраны, уже нарисованные во время листания
+const swipe = enableSwipe(screenEl, {
+  enabled: () => tabAt(parseHash().path) >= 0,
+  onStart: stopSlide,
+  preview(dir) {
+    const tab = TABS[tabAt(parseHash().path) + dir];
+    if (!tab) return null;
+    const { path, params } = parseHash(tab.href);
+    const route = ROUTES[path];
+    try {
+      const node = route.screen.render({ params, navigate });
+      ready = { ...ready, [path]: node };
+      return h('div', { class: screenClass(route, path), dataset: { route: path } }, node);
+    } catch (err) {
+      console.error('[swipe] ошибка экрана', path, err);
+      return null; // перелистнуть нельзя, но через меню откроется экран с сообщением
+    }
+  },
+  onDrag(shift) {
+    const pos = tabIndex(shownTab) + shift;
+    tabbarEl.classList.add('is-dragging');
+    tabbarEl.style.setProperty('--tab', pos);
+    markTab(TABS[Math.round(pos)].id);
+    // Капля между иконками — ни одна не закрашена «под каплю», иначе её не видно на фоне меню
+    tabbarEl.classList.toggle('is-between', Math.abs(pos - Math.round(pos)) > 0.25);
+  },
+  onCancel() {
+    ready = null;
+    renderTabbar(shownTab);
+  },
+  onSwitch(dir, from) {
+    history.pushState(null, '', TABS[tabIndex(shownTab) + dir].href);
+    render({ from });
+  },
+});
+
+function render({ keepScroll = false, from = 0 } = {}) {
+  swipe.stop();
+  const prepared = from ? ready : null;
+  ready = null;
   const scrollY = window.scrollY;
   const { path, params } = parseHash();
   // Маршрут с параметром в пути: '/word/<id>' → ROUTES['/word'], params.id
@@ -126,7 +179,7 @@ function render({ keepScroll = false } = {}) {
   shownTab = tab;
   swipedBack = false;
 
-  screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
+  screenEl.className = screenClass(route, routePath);
   screenEl.dataset.route = routePath;
   document.title = path === '/' ? 'Балаболка' : `${route.title} · Балаболка`;
 
@@ -135,7 +188,7 @@ function render({ keepScroll = false } = {}) {
 
   const ctx = { params, navigate };
   try {
-    const node = route.screen.render(ctx);
+    const node = prepared?.[path] ?? route.screen.render(ctx);
     mount(screenEl, node);
     cleanup = route.screen.destroy || null;
   } catch (err) {
@@ -148,7 +201,7 @@ function render({ keepScroll = false } = {}) {
     ));
   }
   window.scrollTo(0, keepScroll ? scrollY : 0);
-  slide?.(dir);
+  slide?.(dir, from);
 }
 
 /**
