@@ -1,4 +1,4 @@
-// Сервисная выгрузка (#/report): отчёт тестера. Сводка → три вопроса → «Отправить» или
+// Сервисная выгрузка (#/report): отчёт тестера. Данные (свёрнуты) → три вопроса → «Отправить» или
 // чат с разработчиком. Что в файле — js/report.js.
 import { getState, getJournal, getUsage } from '../store.js';
 import {
@@ -61,31 +61,48 @@ export function render() {
     .then((d) => { device = d; showFile(); })
     .catch((err) => console.warn('[report] нет сведений о телефоне', err));
 
+  const names = h('button', {
+    class: 'switch-row', type: 'button', role: 'switch', 'aria-checked': String(!view.hideNames),
+    onClick: () => {
+      view.hideNames = !view.hideNames;
+      names.setAttribute('aria-checked', String(!view.hideNames));
+      showFile();
+    },
+  },
+  h('span', { class: 'switch-row__text' },
+    h('span', { class: 'switch-row__label' }, 'Названия категорий'),
+    h('span', { class: 'switch-row__note' }, 'Выключи, если в них есть личное')),
+  h('span', { class: 'switch', 'aria-hidden': 'true' }));
+
+  // Что уйдёт в файле: свёрнуто, по нажатию плавно раскрывается (CSS .fold)
+  const toggle = h('button', {
+    class: 'fold__head', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'report-data',
+    onClick: () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')),
+  }, 'Данные для отправки', h('span', { class: 'fold__arrow' }, icon('back', 20, 2.2)));
+  const dataBlock = h('section', { class: 'fold' }, toggle,
+    h('div', { class: 'fold__body', id: 'report-data' },
+      h('div', { class: 'fold__inner' },
+        row('Слов в словаре', report.words.total),
+        row('Ответов в играх', report.answers.total),
+        row('Заходов', report.usage.opens),
+        row('Игр закончено', `${report.usage.gamesFinished} из ${report.usage.gamesStarted}`),
+        row('Ошибок приложения', report.usage.errors.reduce((n, e) => n + (e.count || 1), 0)),
+        h('p', { class: 'set-hint' }, 'Ещё в файле: языки, статусы и категории, ответы по дням, модель телефона и браузер.'),
+        names,
+        details,
+      )));
+
   const chat = telegramLink(reportMessage(report));
 
   return h('div', { class: 'screen__body report' },
     backHead('Сервисная выгрузка', '#/export'),
     h('p', { class: 'report__intro' }, 'Отчёт поможет понять, как работает Балаболка. Самих слов, переводов и примеров в нём нет, без тебя он никуда не отправится.'),
-    h('div', { class: 'set-list' },
-      row('Слов в словаре', report.words.total),
-      row('Ответов в играх', report.answers.total),
-      row('Заходов', report.usage.opens),
-      row('Игр закончено', `${report.usage.gamesFinished} из ${report.usage.gamesStarted}`),
-      row('Ошибок приложения', report.usage.errors.reduce((n, e) => n + (e.count || 1), 0)),
-    ),
-    h('p', { class: 'set-hint' }, 'Ещё в файле: языки, статусы и категории, ответы по дням, модель телефона и браузер.'),
+    dataBlock,
     h('div', { class: 'form-row' },
       h('span', { class: 'form-label', id: 'report-rating' }, 'Как тебе Балаболка? Необязательно'),
       h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-labelledby': 'report-rating' }, ratingBtns)),
     question('problems', 'Что мешало или сломалось? Необязательно'),
     question('wishes', 'Чего не хватает? Необязательно'),
-    h('label', { class: 'report__check' },
-      h('input', {
-        type: 'checkbox', checked: view.hideNames,
-        onChange: (e) => { view.hideNames = e.target.checked; showFile(); },
-      }),
-      'Не отправлять названия категорий'),
-    details,
     h('div', { class: 'report__actions' },
       h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => sendJsonFile(file()) },
         icon('share', 20, 2.2), 'Отправить файл'),

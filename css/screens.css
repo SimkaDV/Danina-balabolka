@@ -875,8 +875,39 @@ a.results-row:focus-visible { outline: 2px solid var(--text); outline-offset: 2p
 .report { gap: var(--sp-4); }
 .report__intro { font-size: 15px; color: var(--text-muted); line-height: 1.4; }
 .report textarea { width: 100%; }
-.report__check { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); cursor: pointer; }
-.report__check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.report .switch-row { margin: var(--sp-3) 0 var(--sp-1); }
+
+/* Раскрывающийся блок: высота едет через grid-строку 0fr → 1fr */
+.fold { border: 1.5px solid var(--surface-border); border-radius: var(--r-card); background: var(--soft); }
+.fold__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.fold__arrow { flex: none; display: flex; transform: rotate(-90deg); transition: transform 320ms ease; }
+.fold__head[aria-expanded="true"] .fold__arrow { transform: rotate(90deg); }
+.fold__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden; /* свёрнутое не ловит фокус */
+  opacity: 0;
+  transition: grid-template-rows 320ms ease, opacity 320ms ease, visibility 320ms;
+}
+.fold__head[aria-expanded="true"] + .fold__body { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
+.fold__inner { min-width: 0; min-height: 0; overflow: hidden; padding: 0 14px; }
+.fold__inner .set-hint { padding-top: var(--sp-2); }
 .report__file summary { display: flex; align-items: center; min-height: var(--tap); font-weight: 600; text-decoration: underline; cursor: pointer; }
 .report__json {
   max-height: 320px;
