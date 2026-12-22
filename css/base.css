@@ -80,6 +80,20 @@ img, svg { display: block; }
   outline: none;
 }
 
+/* Листание между вкладками (js/ui/slide.js): уезжающий экран лежит в слое поверх нового.
+   clip, а не hidden: hidden сломал бы прилипающие шапки */
+.app { overflow-x: clip; }
+.screen-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  max-width: var(--max-w);
+  margin: 0 auto;
+  overflow: hidden;
+  pointer-events: none;
+}
+.screen-ghost .screen { min-height: 100%; }
+
 /* место под фиксированное нижнее меню */
 body:not(.no-tabbar) .screen {
   padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-6));

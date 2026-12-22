@@ -63,6 +63,7 @@ const APP_FILES = [
   'js/ui/install.js',
   'js/ui/results.js',
   'js/ui/settings.js',
+  'js/ui/slide.js',
   'js/ui/stub.js',
   'js/ui/word.js',
 ];
