@@ -32,7 +32,7 @@ const view = {
   lang: '',
   which: WHICH.ALL,
   categories: [],
-  sort: SORT.NEWEST,
+  sort: SORT.RECENT,
   limit: PAGE,
   scrollY: 0,
   restore: false,

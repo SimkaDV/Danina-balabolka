@@ -2,7 +2,7 @@ import { group, test, assert } from './runner.js';
 import { createWord, STATUS } from '../js/model.js';
 import { WHICH } from '../js/srs.js';
 import {
-  foldText, matchesQuery, filterDictionary, sortWords, SORT, listLangs, listCategories,
+  foldText, matchesQuery, filterDictionary, sortWords, SORT, listLangs, listCategories, orderLangs, lastTouch,
   plural, countLabel, daysAgo, relativeDay, formatDate, applyEdit, removeWords, mergeTombstones,
 } from '../js/dict.js';
 
@@ -95,6 +95,17 @@ group('dict: фильтры', () => {
 });
 
 group('dict: сортировка', () => {
+  test('lastTouch: самая поздняя из дат ответа, правки и добавления', () => {
+    assert.equal(lastTouch({ addedAt: day(-5), updatedAt: day(-1), lastReviewedAt: day(-3) }), day(-1));
+    assert.equal(lastTouch({ addedAt: day(-5), updatedAt: day(-4), lastReviewedAt: day(-3) }), day(-3));
+    assert.equal(lastTouch({}), '');
+  });
+  test('недавние действия: повторённое, исправленное и добавленное вперемешку', () => {
+    // d повторяли и e добавили сегодня (порядок исходный), b – вчера, c добавили вчера, a – 3 дня назад
+    assert.deepEqual(ids(sortWords(words, SORT.RECENT)), ['d', 'e', 'b', 'c', 'a']);
+    const edited = words.map((w) => (w.id === 'a' ? { ...w, updatedAt: day(1) } : w));
+    assert.equal(sortWords(edited, SORT.RECENT)[0].id, 'a');
+  });
   test('сначала старые; при равной дате — исходный порядок', () => {
     assert.deepEqual(ids(sortWords(words, SORT.OLDEST)), ['a', 'b', 'c', 'd', 'e']);
   });
@@ -104,11 +115,24 @@ group('dict: сортировка', () => {
 });
 
 group('dict: языки и категории', () => {
-  test('listLangs по числу слов', () => {
-    assert.deepEqual(listLangs(words), [{ code: 'en', count: 3 }, { code: 'es', count: 2 }]);
+  const at = (id, lang, categories, lastReviewedAt = null) => make(
+    { id, word: id, translations: id, lang, categories, addedAt: day(-9) }, { lastReviewedAt });
+  test('listLangs: первым – язык с последним действием, даже если слов в нём меньше', () => {
+    const list = [at('1', 'ar', ''), at('2', 'ar', '', day(-3)), at('3', 'en', '', day(-1)), at('4', 'fr', '')];
+    assert.deepEqual(listLangs(list), [{ code: 'en', count: 1 }, { code: 'ar', count: 2 }, { code: 'fr', count: 1 }]);
   });
-  test('listCategories по алфавиту (кириллица первой), с учётом языка', () => {
-    assert.deepEqual(listCategories(words).map((c) => c.name), ['Дом', 'Еда', 'Unidad 3', 'Unit 2']);
+  test('listLangs: действия одновременно – по числу слов', () => {
+    assert.deepEqual(listLangs([at('1', 'es', ''), at('2', 'en', ''), at('3', 'en', '')]).map((l) => l.code), ['en', 'es']);
+  });
+  test('orderLangs: языки словаря вперёд, остальные – как были', () => {
+    const list = [at('1', 'ar', '', day(-3)), at('2', 'fr', '', day(-1)), at('3', 'xx', '', day(0))];
+    assert.deepEqual(orderLangs(['en', 'es', 'fr', 'ar'], list), ['fr', 'ar', 'en', 'es']);
+  });
+  test('listCategories: сначала с последним действием, при равенстве – по алфавиту', () => {
+    const list = [at('1', 'en', 'Unit 2, Еда'), at('2', 'en', 'Дом'), at('3', 'en', 'Unit 10', day(-1))];
+    assert.deepEqual(listCategories(list).map((c) => c.name), ['Unit 10', 'Дом', 'Еда', 'Unit 2']);
+  });
+  test('listCategories с учётом языка', () => {
     assert.deepEqual(listCategories(words, 'es'), [{ name: 'Unidad 3', count: 2 }]);
   });
 });
