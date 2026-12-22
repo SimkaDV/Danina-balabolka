@@ -8,6 +8,7 @@ import { listLangs, plural, relativeDay } from '../dict.js';
 import { MODE, DIRECTION, WHICH_TODAY, DEFAULT_GAME_SETTINGS, selectWords } from '../game/session.js';
 import { startGame } from '../game/current.js';
 import { backupReminder, downloadBackup } from '../backup.js';
+import { playSound } from '../sounds.js';
 import { h, icon, mount, toast } from './dom.js';
 import { installHint } from './install.js';
 import { segmented } from './segmented.js';
@@ -51,6 +52,7 @@ function backupCard(rerender) {
           type: 'button',
           onClick: () => {
             const name = downloadBackup();
+            playSound('save');
             toast(`Бэкап сохранён: ${name}`, { type: 'success' });
             rerender();
           },

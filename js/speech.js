@@ -2,6 +2,7 @@
 // (экран показывает noVoiceMessage). Без поддержки озвучки кнопок нет вовсе (canSpeak).
 
 import { LANG_REGISTRY, getLang, langName } from './langs.js';
+import { stopSound } from './sounds.js';
 
 /** Язык голоса по коду языка слова (из реестра языков). */
 export const SPEECH_LANG = Object.freeze(Object.fromEntries(
@@ -87,6 +88,7 @@ export function speak(text, lang, { onNoVoice } = {}) {
     if (v) u.voice = v;
     u.onerror = (e) => { if (NO_VOICE_ERRORS.has(e?.error)) onNoVoice?.(noVoiceMessage(lang)); };
     u.rate = 0.9;
+    stopSound(); // голос важнее звуков интерфейса
     s.cancel();
     s.speak(u);
   } catch (err) {

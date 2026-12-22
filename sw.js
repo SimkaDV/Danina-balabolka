@@ -54,6 +54,7 @@ const APP_FILES = [
   'js/model.js',
   'js/report.js',
   'js/share.js',
+  'js/sounds.js',
   'js/speech.js',
   'js/splash.js',
   'js/srs.js',

@@ -20,6 +20,7 @@ js/
   store.js              — localStorage: чтение/запись, версия схемы, миграции, storage.persist()
   logo.js               — живое лого: контуры букв и движения, без DOM
   splash.js             — заставка при входе и долгой загрузке, ключ balabolka.seen
+  sounds.js             — звуки интерфейса (Web Audio, без файлов), ключ balabolka.sounds
   theme.js              — тема оформления: get/set/apply, ключ balabolka.theme
   model.js              — создание слова, ключ дубля, нормализация строк
   srs.js                — статусы, «пора повторить», интервалы, метка «трудное»
