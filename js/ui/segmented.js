@@ -1,5 +1,6 @@
 // Переключатель из нескольких вариантов в ряд (.segmented) с подсветкой-«каплей», как в нижнем
 // меню: при выборе она перетекает к новой кнопке. Движение — CSS (.segmented__drop).
+// Варианты не помещаются в ряд – он прокручивается вбок, у края с продолжением текст тает.
 import { h } from './dom.js';
 
 /** Последний показанный переключатель с такой подписью: по нему видно, откуда ехать капле. */
@@ -13,11 +14,35 @@ const shown = new Map();
  */
 export function segmented({ key, class: cls, ...attrs }, buttons) {
   const drop = h('span', { class: 'segmented__drop', 'aria-hidden': 'true' });
-  const el = h('div', { class: ['segmented segmented--lg', cls], role: 'group', ...attrs }, drop, buttons);
+  const track = h('div', { class: 'segmented__track' }, drop, buttons);
+  const scroller = h('div', { class: 'segmented__scroll' }, track);
+  const el = h('div', { class: ['segmented segmented--lg', cls], role: 'group', ...attrs }, scroller);
   el.style.setProperty('--seg-n', buttons.length);
 
   const selected = () => buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
   let index = -1;
+
+  /** Подкрутить ряд, чтобы выбранный вариант встал посередине. */
+  function reveal(behavior) {
+    const btn = buttons[selected()];
+    if (!btn || scroller.scrollWidth <= scroller.clientWidth) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({
+      left: btn.offsetLeft - (scroller.clientWidth - btn.offsetWidth) / 2,
+      behavior: still ? 'auto' : behavior,
+    });
+  }
+
+  /** С какой стороны есть продолжение – там край тает. */
+  function edges() {
+    const rest = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+    scroller.classList.toggle('has-before', scroller.scrollLeft > 1);
+    scroller.classList.toggle('has-after', rest > 1);
+  }
+  scroller.addEventListener('scroll', edges, { passive: true });
+  const resize = new ResizeObserver(edges);
+  resize.observe(scroller);
+  resize.observe(track);
 
   function place(next) {
     if (next === index) return;
@@ -37,18 +62,20 @@ export function segmented({ key, class: cls, ...attrs }, buttons) {
 
   const id = key ?? attrs['aria-label'];
   const prev = shown.get(id);
-  const from = prev?.el.isConnected && prev.count === buttons.length ? prev.index() : selected();
-  shown.set(id, { el, count: buttons.length, index: () => index });
+  const redrawn = Boolean(prev?.el.isConnected && prev.count === buttons.length);
+  const from = redrawn ? prev.index() : selected();
+  const scrolled = redrawn ? prev.scrollLeft() : 0;
+  shown.set(id, { el, count: buttons.length, index: () => index, scrollLeft: () => scroller.scrollLeft });
   place(from);
-  if (from !== selected()) {
-    // Экран вставит переключатель сразу после нас — тогда и поедем
-    queueMicrotask(() => {
-      void drop.offsetWidth;
-      place(selected());
-    });
-  }
+  // Экран вставит переключатель сразу после нас — тогда и поедем
+  queueMicrotask(() => {
+    scroller.scrollLeft = scrolled;
+    void drop.offsetWidth;
+    place(selected());
+    reveal(redrawn ? 'smooth' : 'auto');
+  });
 
-  new MutationObserver(() => place(selected()))
+  new MutationObserver(() => { place(selected()); reveal('smooth'); })
     .observe(el, { subtree: true, attributeFilter: ['aria-pressed'] });
   return el;
 }

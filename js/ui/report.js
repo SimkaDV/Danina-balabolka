@@ -10,6 +10,7 @@ import { h, icon, toast } from './dom.js';
 import { backHead } from './stub.js';
 import { deviceInfo } from './device.js';
 import { segmented } from './segmented.js';
+import { scrollArea } from './scroll-area.js';
 import { sendJsonFile } from './send.js';
 
 export const screenClass = 'screen--report';
@@ -49,7 +50,7 @@ export function render() {
   const question = (key, label) => h('div', { class: 'form-row' },
     h('label', { class: 'form-label', for: `report-${key}` }, label),
     h('div', { class: 'field field--area' },
-      h('textarea', { id: `report-${key}`, rows: 2, maxlength: 2000, onInput: (e) => { view[key] = e.target.value; } }, view[key])),
+      scrollArea(h('textarea', { id: `report-${key}`, rows: 2, maxlength: 2000, onInput: (e) => { view[key] = e.target.value; } }, view[key]))),
   );
 
   const preview = h('pre', { class: 'report__json', tabindex: 0, 'aria-label': 'Содержимое файла' });

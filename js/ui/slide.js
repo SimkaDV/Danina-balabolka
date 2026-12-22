@@ -29,8 +29,8 @@ export function prepareSlide(screenEl) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
 
   const scrollY = window.scrollY;
-  // При переносе узлов горизонтальная прокрутка фильтров словаря сбрасывается — запоминаем
-  const scrolled = [...screenEl.querySelectorAll('.dict-filters')].map((el) => [el, el.scrollLeft]);
+  // При переносе узлов горизонтальная прокрутка (фильтры словаря, переключатели) сбрасывается — запоминаем
+  const scrolled = [...screenEl.querySelectorAll('.dict-filters, .segmented__scroll')].map((el) => [el, el.scrollLeft]);
 
   const old = screenEl.cloneNode(false);
   old.removeAttribute('id');

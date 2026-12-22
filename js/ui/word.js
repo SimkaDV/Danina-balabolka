@@ -4,6 +4,7 @@ import { getLang, langAttrs, transcriptionLabel, langName } from '../langs.js';
 import { LEARNED_STREAK, nextDueAt, isDue } from '../srs.js';
 import { applyEdit, removeWords, relativeDay, formatDate } from '../dict.js';
 import { h, icon, toast, confirmDialog } from './dom.js';
+import { scrollArea } from './scroll-area.js';
 import { backHead } from './stub.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
 import { statusBadge } from './dictionary.js';
@@ -187,7 +188,7 @@ export function render({ params, navigate }) {
       errors[name] = err;
       return h('div', { class: 'form-row' },
         h('label', { class: 'form-label', for: `edit-${name}` }, label),
-        h('div', { class: ['field', control.tagName === 'TEXTAREA' && 'field--area'] }, control),
+        h('div', { class: ['field', control.classList.contains('scroll-area') && 'field--area'] }, control),
         hint ? h('p', { class: 'form-hint' }, hint) : null,
         err,
       );
@@ -201,7 +202,7 @@ export function render({ params, navigate }) {
       row('translations', 'Перевод', input('translations', w.translations.join(', '), { required: true }), 'Несколько — через запятую'),
       row('transcription', transcriptionLabel(w.lang), input('transcription', w.transcription, { autocapitalize: 'off', placeholder: getLang(w.lang).transcription.placeholder })),
       row('categories', 'Категории', input('categories', w.categories.join(', ')), 'Через запятую'),
-      row('example', 'Пример', h('textarea', { id: 'edit-example', name: 'example', rows: 3, ...langAttrs(w.lang), spellcheck: 'false' }, w.example)),
+      row('example', 'Пример', scrollArea(h('textarea', { id: 'edit-example', name: 'example', rows: 3, ...langAttrs(w.lang), spellcheck: 'false' }, w.example))),
       h('div', { class: 'word-actions' },
         h('button', { class: 'btn btn--primary btn--block', type: 'submit' }, 'Сохранить'),
         h('button', { class: 'btn btn--ghost btn--block', type: 'button', onClick: cancel }, 'Отмена'),
