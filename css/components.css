@@ -211,7 +211,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: var(--max-w);
   margin: 0 auto;
-  padding: var(--sp-2) var(--sp-2) calc(var(--sp-2) + var(--safe-bottom));
+  padding: 7px var(--sp-2) calc(6px + var(--safe-bottom));
   border-top: 1px solid var(--surface-border);
   background: var(--nav-bg);
 }
@@ -221,14 +221,41 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 6px;
+  position: relative; /* над каплей */
   min-height: var(--tap);
+  padding-top: 4px;
   color: var(--nav-inactive);
   font-size: var(--fs-xs);
   font-weight: 600;
+  line-height: 16px;
   text-decoration: none;
+  transition: color 240ms ease;
 }
+.tabbar__item svg { transition: color 200ms ease, transform 420ms cubic-bezier(.3, 1.7, .5, 1); }
 .tabbar__item[aria-current="page"] { color: var(--nav-active); font-weight: 700; }
+.tabbar__item[aria-current="page"] svg {
+  color: var(--on-accent);
+  transform: scale(1.08);
+  transition-delay: 100ms, 80ms;
+}
+/* Подсветка-«капля» под иконкой активной вкладки (--tab — её номер, ставит js/app.js).
+   Передний край едет быстро, задний догоняет с пружинкой — капля тянется и стягивается */
+.tabbar__drop {
+  --drop-w: 60px;
+  --drop-x: calc(var(--sp-2) + (100% - 2 * var(--sp-2)) * (var(--tab, 0) + .5) / 4 - var(--drop-w) / 2);
+  --lead: 210ms cubic-bezier(.3, .7, .3, 1);
+  --tail: 460ms cubic-bezier(.5, 0, .25, 1.25) 40ms;
+  position: absolute;
+  top: 7px;
+  left: var(--drop-x);
+  right: calc(100% - var(--drop-x) - var(--drop-w));
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: left var(--lead), right var(--tail);
+}
+.tabbar[data-dir="right"] .tabbar__drop { transition: right var(--lead), left var(--tail); }
 
 /* ---------- Заглушка ---------- */
 .empty {

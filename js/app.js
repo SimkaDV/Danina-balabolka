@@ -4,6 +4,7 @@ import { ensureFontsForWords } from './fonts.js';
 import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { appReady } from './splash.js';
 import { h, icon, mount, toast } from './ui/dom.js';
+import { prepareSlide, stopSlide } from './ui/slide.js';
 
 import * as home from './ui/home.js';
 import * as dictionary from './ui/dictionary.js';
@@ -62,17 +63,32 @@ export function navigate(path, { replace = false } = {}) {
   }
 }
 
+const tabIndex = (id) => TABS.findIndex((t) => t.id === id);
+
+/**
+ * Меню создаётся один раз, дальше меняется только активная вкладка — иначе нечему было бы
+ * плавно двигаться. Подсветка-«капля» (.tabbar__drop) едет сама: CSS по --tab и data-dir.
+ */
 function renderTabbar(activeTab) {
-  mount(tabbarEl, TABS.map((t) =>
-    h('a', {
-      class: 'tabbar__item',
-      href: t.href,
-      'aria-current': t.id === activeTab ? 'page' : null,
-    }, icon(t.icon), t.label),
-  ));
+  if (!tabbarEl.firstChild) {
+    mount(tabbarEl,
+      h('span', { class: 'tabbar__drop', 'aria-hidden': 'true' }),
+      TABS.map((t) => h('a', { class: 'tabbar__item', href: t.href, dataset: { tab: t.id } }, icon(t.icon), t.label)),
+    );
+  }
+  const index = tabIndex(activeTab);
+  const prev = Number(tabbarEl.style.getPropertyValue('--tab') || index);
+  if (index !== prev) tabbarEl.dataset.dir = index > prev ? 'right' : 'left';
+  tabbarEl.style.setProperty('--tab', index);
+  for (const el of tabbarEl.querySelectorAll('.tabbar__item')) {
+    if (el.dataset.tab === activeTab) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
 }
 
 let cleanup = null;
+let shownTab = null;      // вкладка на экране; null — меню скрыто (игра) или ещё ничего не показано
+let swipedBack = false;   // браузер уже сам показал переход (жест «назад» на iPhone)
 
 function render({ keepScroll = false } = {}) {
   const scrollY = window.scrollY;
@@ -99,6 +115,14 @@ function render({ keepScroll = false } = {}) {
   tabbarEl.hidden = !showTabbar;
   if (showTabbar) renderTabbar(route.tab);
 
+  // Другая вкладка меню — экраны листаются вбок; внутри вкладки, в игру и из неё — без движения
+  const tab = showTabbar ? route.tab : null;
+  const dir = tab && shownTab ? Math.sign(tabIndex(tab) - tabIndex(shownTab)) : 0;
+  if (!keepScroll) stopSlide();
+  const slide = dir && !swipedBack ? prepareSlide(screenEl) : null;
+  shownTab = tab;
+  swipedBack = false;
+
   screenEl.className = ['screen', route.screen.screenClass].filter(Boolean).join(' ');
   screenEl.dataset.route = routePath;
   document.title = path === '/' ? 'Балаболка' : `${route.title} · Балаболка`;
@@ -120,6 +144,7 @@ function render({ keepScroll = false } = {}) {
     ));
   }
   window.scrollTo(0, keepScroll ? scrollY : 0);
+  slide?.(dir);
 }
 
 /**
@@ -147,7 +172,9 @@ async function start() {
   window.addEventListener('store:error', () => {
     toast('Не удалось сохранить данные: в браузере закончилось место', { type: 'error', duration: 5000 });
   });
-  window.addEventListener('hashchange', render);
+  // popstate приходит раньше hashchange
+  window.addEventListener('popstate', (e) => { swipedBack = Boolean(e.hasUAVisualTransition); });
+  window.addEventListener('hashchange', () => render());
   render();
   appReady();
   // При первом запуске просим браузер не очищать хранилище.
