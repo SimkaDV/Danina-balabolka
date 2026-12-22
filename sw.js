@@ -72,6 +72,7 @@ const APP_FILES = [
   'js/ui/load-file.js',
   'js/ui/report.js',
   'js/ui/results.js',
+  'js/ui/segmented.js',
   'js/ui/send.js',
   'js/ui/settings.js',
   'js/ui/slide.js',

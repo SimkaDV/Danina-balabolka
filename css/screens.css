@@ -205,7 +205,8 @@
 }
 .set-card__text { font-size: var(--fs-sm); color: var(--text-muted); }
 .set-card .segmented { background: var(--surface); }
-.set-card .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.set-card .segmented__drop { background: var(--accent); }
+.set-card .segmented button[aria-pressed="true"] { color: var(--on-accent); }
 .set-card .form-error[hidden] { display: none; }
 .file-btn {
   display: flex;

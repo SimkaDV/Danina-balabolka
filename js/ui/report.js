@@ -9,6 +9,7 @@ import { downloadText } from '../backup.js';
 import { h, icon, toast } from './dom.js';
 import { backHead } from './stub.js';
 import { deviceInfo } from './device.js';
+import { segmented } from './segmented.js';
 import { sendJsonFile } from './send.js';
 
 export const screenClass = 'screen--report';
@@ -100,7 +101,7 @@ export function render() {
     dataBlock,
     h('div', { class: 'form-row' },
       h('span', { class: 'form-label', id: 'report-rating' }, 'Как тебе Балаболка? Необязательно'),
-      h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-labelledby': 'report-rating' }, ratingBtns)),
+      segmented({ key: 'rating', 'aria-labelledby': 'report-rating' }, ratingBtns)),
     question('problems', 'Что мешало или сломалось? Необязательно'),
     question('wishes', 'Чего не хватает? Необязательно'),
     h('div', { class: 'report__actions' },

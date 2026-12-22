@@ -11,6 +11,7 @@ import { THEMES, getTheme, setTheme } from '../theme.js';
 import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
 import { installHint } from './install.js';
 import { confirmAndApply } from './load-file.js';
+import { segmented } from './segmented.js';
 
 export const screenClass = 'screen--settings';
 
@@ -262,7 +263,7 @@ function loadSection(redraw) {
       h('p', { class: 'set-card__text' }, 'Бэкап .json или список слов от одногруппника'),
       input,
       h('label', { class: 'file-btn', for: 'backup-file' }, icon('upload', 20, 2.2), 'Выбрать файл .json'),
-      h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Как загрузить бэкап' }, segBtns),
+      segmented({ 'aria-label': 'Как загрузить бэкап' }, segBtns),
       hint,
       errorBox,
     ),
