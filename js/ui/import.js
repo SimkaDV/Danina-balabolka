@@ -9,6 +9,7 @@ import { getLang, langName, detectScript, transcriptionLabel } from '../langs.js
 import {
   buildImportPrompt, parseText, decodeBytes, isSupportedFile, isJsonFile, previewImport, mergeImport, pluralWords,
 } from '../importer.js';
+import { orderLangs } from '../dict.js';
 import { parseBackup } from '../backup.js';
 import { playSound } from '../sounds.js';
 import { h, icon, toast } from './dom.js';
@@ -52,8 +53,8 @@ export function render({ navigate }) {
   };
 
   // ---------- Шаг 1: язык и промпт ----------
-  const langBtns = Object.entries(LANGS).map(([code, label]) => {
-    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code } }, label);
+  const langBtns = orderLangs(Object.keys(LANGS), getState().words).map((code) => {
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', dataset: { lang: code } }, LANGS[code]);
     b.addEventListener('click', () => setLang(code));
     return b;
   });

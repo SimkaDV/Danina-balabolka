@@ -50,12 +50,14 @@ export function matchesQuery(w, query) {
 }
 
 export const SORT = Object.freeze({
+  RECENT: 'recent',
   NEWEST: 'newest',
   OLDEST: 'oldest',
   ALPHA: 'alpha',
 });
 
 export const SORT_LABELS = Object.freeze({
+  recent: 'Недавние действия',
   newest: 'Сначала новые',
   oldest: 'Сначала старые',
   alpha: 'По алфавиту',
@@ -63,10 +65,11 @@ export const SORT_LABELS = Object.freeze({
 
 /** Сортировка; исходный массив не меняется. При равенстве сохраняется исходный порядок. */
 export function sortWords(words, sort = SORT.NEWEST) {
-  const arr = words.map((w, i) => ({ w, i }));
+  const arr = words.map((w, i) => ({ w, i, last: lastTouch(w) }));
   const byAdded = (a, b) => (a.w.addedAt || '').localeCompare(b.w.addedAt || '');
   let cmp;
-  if (sort === SORT.OLDEST) cmp = (a, b) => byAdded(a, b) || a.i - b.i;
+  if (sort === SORT.RECENT) cmp = (a, b) => byLast(a, b) || a.i - b.i;
+  else if (sort === SORT.OLDEST) cmp = (a, b) => byAdded(a, b) || a.i - b.i;
   else if (sort === SORT.ALPHA) {
     const coll = new Intl.Collator('ru', { sensitivity: 'base' });
     cmp = (a, b) => coll.compare(a.w.word, b.w.word) || a.i - b.i;
@@ -88,22 +91,50 @@ export function filterDictionary(words, { query = '', lang = '', which = WHICH.A
   return sortWords(found, sort);
 }
 
-/** Языки, которые есть в словаре: [{ code, count }] по убыванию числа слов. */
-export function listLangs(words) {
-  const counts = new Map();
-  for (const w of words) counts.set(w.lang, (counts.get(w.lang) || 0) + 1);
-  return [...counts].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+/** Когда со словом последний раз что-то делали: ответ в игре, правка или добавление (строка ISO). */
+export function lastTouch(w) {
+  return [w.lastReviewedAt, w.updatedAt, w.addedAt].reduce((max, d) => (d && d > max ? d : max), '');
 }
 
-/** Категории слов (с учётом языка, если задан): [{ name, count }] по алфавиту. */
-export function listCategories(words, lang = '') {
-  const counts = new Map();
+/** Число слов и последнее действие по ключам слова: Map ключ → { count, last }. */
+function tally(words, keysOf) {
+  const out = new Map();
   for (const w of words) {
-    if (lang && w.lang !== lang) continue;
-    for (const c of w.categories || []) counts.set(c, (counts.get(c) || 0) + 1);
+    const at = lastTouch(w);
+    for (const key of keysOf(w)) {
+      const t = out.get(key);
+      if (!t) out.set(key, { count: 1, last: at });
+      else {
+        t.count += 1;
+        if (at > t.last) t.last = at;
+      }
+    }
   }
+  return out;
+}
+
+/** Свежее действие – раньше. */
+const byLast = (a, b) => (a.last === b.last ? 0 : a.last > b.last ? -1 : 1);
+
+/** Языки, которые есть в словаре: [{ code, count }]. Первым – тот, с которым занимались последним; при равенстве – где больше слов. */
+export function listLangs(words) {
+  return [...tally(words, (w) => [w.lang])]
+    .sort(([codeA, a], [codeB, b]) => byLast(a, b) || b.count - a.count || codeA.localeCompare(codeB))
+    .map(([code, { count }]) => ({ code, count }));
+}
+
+/** Все коды языков: сначала те, что есть в словаре (порядок listLangs), потом остальные как были. */
+export function orderLangs(codes, words) {
+  const used = listLangs(words).map((l) => l.code).filter((c) => codes.includes(c));
+  return [...used, ...codes.filter((c) => !used.includes(c))];
+}
+
+/** Категории слов (с учётом языка, если задан): [{ name, count }]. Первой – с последним действием; при равенстве – по алфавиту. */
+export function listCategories(words, lang = '') {
   const coll = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => coll.compare(a.name, b.name));
+  return [...tally(lang ? words.filter((w) => w.lang === lang) : words, (w) => w.categories || [])]
+    .sort(([nameA, a], [nameB, b]) => byLast(a, b) || coll.compare(nameA, nameB))
+    .map(([name, { count }]) => ({ name, count }));
 }
 
 /** Склонение: plural(5, ['слово', 'слова', 'слов']) → 'слов'. */
