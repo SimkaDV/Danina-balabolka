@@ -2,6 +2,7 @@
 import { init, getState, requestPersistence, watchOtherTabs } from './store.js';
 import { ensureFontsForWords } from './fonts.js';
 import { THEME_KEY, getTheme, applyTheme } from './theme.js';
+import { appReady } from './splash.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 
 import * as home from './ui/home.js';
@@ -148,6 +149,7 @@ async function start() {
   });
   window.addEventListener('hashchange', render);
   render();
+  appReady();
   // При первом запуске просим браузер не очищать хранилище.
   requestPersistence();
   registerServiceWorker();
