@@ -7,6 +7,12 @@
 
 export const CHANGELOG = [
   {
+    version: '1.0.1',
+    date: '2026-12-22',
+    title: 'Точнее отчёт с iPhone',
+    changes: ['В отчёте для разработчика теперь верная версия системы iPhone'],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-22',
     title: 'Первая полная версия',
