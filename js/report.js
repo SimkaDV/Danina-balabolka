@@ -165,8 +165,11 @@ export function parseUserAgent(ua = '') {
     }
     return '';
   };
+  // iPhone сообщает сайтам застывший номер системы (18.7 на iOS 27), а версия Safari – настоящая
+  // и совпадает с версией iOS. Берём её, если она новее
+  const ios = ua.match(/(?:iPhone|iPad|iPod).*? OS (\d+).*? Version\/([\d.]+)/);
   return {
-    os: find([
+    os: ios && parseInt(ios[2], 10) > Number(ios[1]) ? `iOS ${ios[2]}` : find([
       ['iOS', /(?:iPhone|iPad|iPod).*? OS ([\d_]+)/], ['Android', /Android ([\d.]+)/],
       ['Windows', /Windows NT ([\d.]+)/], ['macOS', /Mac OS X ([\d_.]+)/], ['Linux', /Linux/],
     ]),
