@@ -59,6 +59,11 @@ group('иконки', () => {
       for (const [name, [x, y, color]] of Object.entries(points)) assert.ok(near(at(x, y), color), `${name}: ${at(x, y)}`);
     });
   }
+  test('старые имена отдают ту же картинку (их просит страница из кэша)', () => {
+    for (const [old, now] of [['apple-touch-icon', 'logo-180'], ['icon-192', 'logo-192'], ['icon-512', 'logo-512']]) {
+      assert.ok(readFileSync(file(`icons/${old}.png`)).equals(readFileSync(file(`icons/${now}.png`))), old);
+    }
+  });
   test('все иконки из index.html и манифеста существуют', () => {
     const html = readFileSync(file('index.html'), 'utf8');
     const manifest = JSON.parse(readFileSync(file('manifest.webmanifest'), 'utf8'));
