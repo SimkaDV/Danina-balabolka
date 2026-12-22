@@ -7,6 +7,7 @@ import { listLangs, listCategories, plural, sortWords, SORT } from '../dict.js';
 import { downloadText } from '../backup.js';
 import { pickShareWords, buildShare } from '../share.js';
 import { h, icon, toast } from './dom.js';
+import { scrollArea } from './scroll-area.js';
 import { copyText, sendJsonFile } from './send.js';
 
 export const screenClass = 'screen--export';
@@ -175,7 +176,7 @@ export function render() {
     }, message);
     const msgGroup = group('msg', 'Приписка к сообщению',
       h('div', { class: 'setup-cats' },
-        h('label', { class: 'field field--area' }, textarea),
+        h('label', { class: 'field field--area' }, scrollArea(textarea)),
         h('p', { class: 'setup-hint' }, 'Уйдёт вместе с файлом. Можно поправить.'),
       ),
       h('button', { class: 'link-btn', type: 'button', disabled: !share.count, onClick: doCopy }, 'Копировать'));

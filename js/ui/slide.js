@@ -3,6 +3,8 @@
 // а новый экран — уже настоящий: по нему можно нажимать, не дожидаясь конца движения.
 
 const TIMING = { duration: 380, easing: 'cubic-bezier(.3, .75, .2, 1)' };
+/** Экран уже дотащили пальцем часть пути — доезжает быстрее. */
+const AFTER_SWIPE = { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' };
 
 let current = null; // { ghost, animations }
 
@@ -18,8 +20,8 @@ export function stopSlide() {
 /**
  * Забрать старый экран во временный слой. Звать до отрисовки нового экрана.
  * @param {HTMLElement} screenEl
- * @returns {((dir: 1 | -1) => void) | null} запуск движения (звать после отрисовки и прокрутки);
- *   dir: 1 — новая вкладка правее. null — двигать не нужно или нельзя.
+ * @returns {((dir: 1 | -1, from?: number) => void) | null} запуск движения (звать после отрисовки и прокрутки);
+ *   dir: 1 — новая вкладка правее; from — где экран остановился после пальца, px. null — двигать не нужно или нельзя.
  */
 export function prepareSlide(screenEl) {
   stopSlide();
@@ -27,8 +29,8 @@ export function prepareSlide(screenEl) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
 
   const scrollY = window.scrollY;
-  // При переносе узлов горизонтальная прокрутка фильтров словаря сбрасывается — запоминаем
-  const scrolled = [...screenEl.querySelectorAll('.dict-filters')].map((el) => [el, el.scrollLeft]);
+  // При переносе узлов горизонтальная прокрутка (фильтры словаря, переключатели) сбрасывается — запоминаем
+  const scrolled = [...screenEl.querySelectorAll('.dict-filters, .segmented__scroll')].map((el) => [el, el.scrollLeft]);
 
   const old = screenEl.cloneNode(false);
   old.removeAttribute('id');
@@ -45,10 +47,13 @@ export function prepareSlide(screenEl) {
   ghost.scrollTop = scrollY;
   scrolled.forEach(([el, x]) => { el.scrollLeft = x; });
 
-  return (dir) => {
+  return (dir, from = 0) => {
+    const timing = from ? AFTER_SWIPE : TIMING;
+    const width = screenEl.offsetWidth;
+    const x = (px) => `translateX(${px}px)`;
     const animations = [
-      old.animate({ transform: ['none', `translateX(${-100 * dir}%)`] }, { ...TIMING, fill: 'forwards' }),
-      screenEl.animate({ transform: [`translateX(${100 * dir}%)`, 'none'] }, TIMING),
+      old.animate({ transform: [x(from), x(-width * dir)] }, { ...timing, fill: 'forwards' }),
+      screenEl.animate({ transform: [x(from + width * dir), x(0)] }, timing),
     ];
     const run = { ghost, animations };
     current = run;

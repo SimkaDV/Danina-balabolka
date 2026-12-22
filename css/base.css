@@ -94,6 +94,9 @@ img, svg { display: block; }
 }
 .screen-ghost .screen { min-height: 100%; }
 
+/* Вкладки листаются пальцем (js/ui/swipe.js): вбок двигаем сами, вниз прокручивает браузер */
+.screen--swipe { touch-action: pan-y pinch-zoom; }
+
 /* место под фиксированное нижнее меню */
 body:not(.no-tabbar) .screen {
   padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-6));

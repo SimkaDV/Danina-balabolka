@@ -24,3 +24,4 @@ import './usage.test.js';
 import './report.test.js';
 import './splash.test.js';
 import './sounds.test.js';
+import './swipe.test.js';
