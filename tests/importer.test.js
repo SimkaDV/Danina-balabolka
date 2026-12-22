@@ -1,6 +1,6 @@
 import { group, test, assert } from './runner.js';
 import {
-  splitFields, parseLine, parseText, decodeBytes, isSupportedFile,
+  splitFields, parseLine, parseText, decodeBytes, isSupportedFile, isJsonFile,
   previewImport, mergeImport, pluralWords, IMPORT_PROMPT,
 } from '../js/importer.js';
 import { createWord } from '../js/model.js';
@@ -111,10 +111,17 @@ group('importer: файлы', () => {
     const bytes = new Uint8Array([0x68, 0x6F, 0x75, 0x73, 0x65, 0x3B, 0xE4, 0xEE, 0xEC]);
     assert.equal(decodeBytes(bytes.buffer), 'house;дом');
   });
-  test('только .txt и .csv', () => {
+  test('только .txt, .csv и .json', () => {
     assert.ok(isSupportedFile('words.TXT'));
     assert.ok(isSupportedFile('list.csv'));
+    assert.ok(isSupportedFile('balabolka-backup-2026-12-22.json'));
     assert.notOk(isSupportedFile('list.xlsx'));
+  });
+  test('файл выгрузки узнаём по имени и по содержимому (.txt с Android)', () => {
+    assert.ok(isJsonFile('list.JSON', ''));
+    assert.ok(isJsonFile('list.txt', '\uFEFF \n{"format":"balabolka-list"}'));
+    assert.notOk(isJsonFile('words.txt', 'house ; дом'));
+    assert.notOk(isJsonFile('words.csv', '[a] ; б'));
   });
 });
 
