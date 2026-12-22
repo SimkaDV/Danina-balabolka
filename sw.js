@@ -7,7 +7,7 @@
 // - CACHE_VERSION меняем, когда нужно выбросить старый кэш целиком (переименовали
 //   или удалили файлы). Новый файл приложения — добавить в APP_FILES (это проверяет тест).
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const APP_CACHE = `balabolka-app-${CACHE_VERSION}`;
 const FONT_CACHE = `balabolka-fonts-${CACHE_VERSION}`;
 
@@ -21,10 +21,12 @@ const APP_FILES = [
   'css/screens.css',
   'css/themes.css',
   'css/tokens.css',
-  'icons/apple-touch-icon.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon.svg',
+  'icons/logo-180.png',
+  'icons/logo-192.png',
+  'icons/logo-32.png',
+  'icons/logo-48.png',
+  'icons/logo-512.png',
+  'icons/logo.svg',
   'js/app.js',
   'js/backup.js',
   'js/dict.js',
