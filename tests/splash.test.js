@@ -1,5 +1,5 @@
 import { group, test, assert } from './runner.js';
-import { createLogo, GLYPHS, LETTERS, MOVES, SEQUENCE } from '../js/logo.js';
+import { createLogo, GLYPHS, GREETINGS, LETTERS, MOVES, SEQUENCE } from '../js/logo.js';
 import { wasAway, AWAY_MS } from '../js/splash.js';
 
 const NOW = new Date(2026, 11, 22, 12, 0).getTime();
@@ -34,7 +34,14 @@ group('splash: когда показывать', () => {
 });
 
 group('splash: движения лого', () => {
-  test('порядок: болтает → кричит → болтает → зевает', () => {
+  test('приветствие при входе — не дольше 2 секунд, рот успевает открыться', () => {
+    for (const name of GREETINGS) {
+      const { frames, seconds } = framesOf(name);
+      assert.ok(seconds <= 2, `${name}: ${seconds} с`);
+      assert.equal(Math.max(...frames.map((f) => f.mouth)), 1, name);
+    }
+  });
+  test('долгая загрузка: болтает → кричит → болтает → зевает', () => {
     assert.deepEqual([...SEQUENCE], ['talk', 'scream', 'talk', 'yawn']);
     for (const name of SEQUENCE) assert.ok(MOVES[name], name);
   });
@@ -55,6 +62,16 @@ group('splash: движения лого', () => {
     assert.equal(max('yawn', 'mouth'), 1);
     assert.equal(max('yawn', 'teethOpacity'), 0);
     assert.equal(max('yawn', 'rayOOpacity'), 0);
+  });
+  test('редкие кадры (5 в секунду): лого не разлетается', () => {
+    for (const name of Object.keys(MOVES)) {
+      const logo = createLogo();
+      logo.play(name);
+      while (!logo.advance(0.2)) {
+        const { rx, ry } = logo.frame().tongue;
+        assert.ok(rx > 0 && rx < 300 && ry > 0 && ry < 350, `${name}: ${rx} × ${ry}`);
+      }
+    }
   });
   test('каждое движение кончается покоем, в кадрах нет NaN', () => {
     const calm = createLogo().frame();
