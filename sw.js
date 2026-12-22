@@ -61,6 +61,7 @@ const APP_FILES = [
   'js/store.js',
   'js/theme.js',
   'js/usage.js',
+  'js/version.js',
   'js/ui/device.js',
   'js/ui/dictionary.js',
   'js/ui/dom.js',

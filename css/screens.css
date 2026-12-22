@@ -165,6 +165,27 @@
   color: var(--status-repeat-text);
 }
 .set-row--select { cursor: pointer; }
+.set-row--link {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.set-row__go { display: flex; flex: none; color: var(--text-muted); transform: scaleX(-1); }
+
+/* История версий (шторка) */
+.changelog { display: flex; flex-direction: column; gap: var(--sp-4); }
+.changelog__item + .changelog__item { padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.changelog__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.changelog__version { font-size: var(--fs-h2); font-weight: 800; }
+.changelog__date { font-size: 13px; color: var(--text-muted); }
+.changelog__title { margin-top: 2px; font-weight: 700; }
+.changelog__list { margin: var(--sp-2) 0 0; padding-left: 18px; font-size: 15px; line-height: 1.4; }
+.changelog__list li + li { margin-top: 6px; }
 .set-select { position: relative; display: inline-flex; align-items: center; }
 .set-select select {
   appearance: none;
