@@ -1,10 +1,10 @@
 // Заставка с живым лого. Показываем в двух случаях:
-// - человек давно не заходил (больше часа) или зашёл впервые — весь круг SEQUENCE;
-// - приложение правда долго грузится — пока не загрузится.
+// - человек давно не заходил (больше часа) или зашёл впервые — одно короткое приветствие (1,6 с), и сразу приложение;
+// - приложение правда долго грузится — пока не загрузится, движения SEQUENCE по кругу.
 // Нажатие или Esc закрывает заставку. С «Уменьшением движения» лого неподвижно
 // и показывается только на время долгой загрузки.
 // index.html запускает startSplash() раньше app.js, поэтому здесь импортируем только logo.js.
-import { createLogo, GLYPHS, LETTERS, VIEW, O_STROKE, RAY_STROKE, SEQUENCE, GAP } from './logo.js';
+import { createLogo, GLYPHS, LETTERS, VIEW, O_STROKE, RAY_STROKE, GREETINGS, SEQUENCE, GAP } from './logo.js';
 
 /** Когда приложение последний раз было на экране (мс). В бэкап не входит. */
 export const SEEN_KEY = 'balabolka.seen';
@@ -13,6 +13,8 @@ export const AWAY_MS = 60 * 60 * 1000;
 const SLOW_MS = 400;
 /** Заставка загрузки видна хотя бы столько, чтобы не мигала. */
 const MIN_MS = 600;
+/** Приветствие не держит дольше, даже если браузер придержал кадры анимации. */
+const GREET_MAX_MS = 1800;
 
 /** Давно ли не заходили. Нет отметки (первый вход) — тоже «давно». */
 export function wasAway(seen, now) {
@@ -76,8 +78,8 @@ function painter(root) {
   };
 }
 
-/** full — доиграть весь круг; иначе — только пока грузится, закроет appReady(). */
-function show({ full }) {
+/** greet — сначала приветствие; дальше (или сразу) — только пока грузится, закроет appReady(). */
+function show({ greet }) {
   if (current) return;
   const still = reducedMotion();
   const root = document.createElement('button');
@@ -94,18 +96,20 @@ function show({ full }) {
   paint(logo.frame());
 
   let raf = 0;
-  let index = 0;
+  let index = 0; // какое движение SEQUENCE следующее
   let pause = 0;
   let last = performance.now();
   const step = (now) => {
-    const dt = Math.max(0, Math.min(0.04, (now - last) / 1000));
+    // Идём по настоящему времени: на слабом телефоне кадров меньше, но заставка не дольше.
+    // Предел — чтобы после сна вкладки не проскочить всё разом.
+    const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
     if (pause > 0) {
       pause -= dt;
-      if (pause <= 0) logo.play(SEQUENCE[index % SEQUENCE.length]);
+      if (pause <= 0) logo.play(SEQUENCE[index++ % SEQUENCE.length]);
     } else if (logo.advance(dt)) {
-      index += 1;
-      if (isReady() && (!full || index >= SEQUENCE.length)) { close(); return; }
+      api.greeting = false;
+      if (isReady()) { close(); return; }
       pause = GAP;
     }
     paint(logo.frame());
@@ -124,12 +128,18 @@ function show({ full }) {
   }
   // Пока приложение не загрузилось, под заставкой пусто — пропускать нечего.
   function skip() { if (isReady()) close(); }
-  const api = { close, full, since: performance.now() };
+  const api = { close, greeting: greet, since: performance.now() };
   current = api;
+  if (greet) {
+    setTimeout(() => {
+      api.greeting = false;
+      if (isReady()) close();
+    }, GREET_MAX_MS);
+  }
   root.addEventListener('click', skip);
   document.addEventListener('keydown', onKey);
   if (!still) {
-    logo.play(SEQUENCE[0]);
+    logo.play(greet ? GREETINGS[Math.floor(Math.random() * GREETINGS.length)] : SEQUENCE[index++]);
     raf = requestAnimationFrame(step);
   }
 }
@@ -137,13 +147,13 @@ function show({ full }) {
 /** Приложение загрузилось и нарисовало экран (зовёт app.js). */
 export function appReady() {
   ready = true;
-  if (current && !current.full) setTimeout(current.close, Math.max(0, current.since + MIN_MS - performance.now()));
+  if (current && !current.greeting) setTimeout(current.close, Math.max(0, current.since + MIN_MS - performance.now()));
 }
 
 /** Запуск из index.html, до загрузки остального приложения. */
 export function startSplash() {
-  if (wasAway(readSeen(), Date.now()) && !reducedMotion()) show({ full: true });
-  else setTimeout(() => { if (!isReady()) show({ full: false }); }, SLOW_MS);
+  if (wasAway(readSeen(), Date.now()) && !reducedMotion()) show({ greet: true });
+  else setTimeout(() => { if (!isReady()) show({ greet: false }); }, SLOW_MS);
   markSeen();
 
   // С главного экрана приложение чаще просыпается, чем открывается заново, — это тоже вход.
@@ -151,7 +161,7 @@ export function startSplash() {
     if (document.visibilityState === 'visible') {
       const away = wasAway(readSeen(), Date.now());
       const playing = document.body.classList.contains('no-tabbar'); // игра и итоги — не перебиваем
-      if (away && isReady() && !playing && !document.querySelector('.modal') && !reducedMotion()) show({ full: true });
+      if (away && isReady() && !playing && !document.querySelector('.modal') && !reducedMotion()) show({ greet: true });
     }
     markSeen();
   });

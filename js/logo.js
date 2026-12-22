@@ -39,6 +39,14 @@ const POSES = {
   scream: { ...BASE, w: 350, u: 370, d: 385, k: 0.6, mouth: 1, teeth: 1, ray: 1 },
 };
 
+// Начало приветствия: Б и О быстро «проговаривают» слово, дальше — крик или зевок.
+const HELLO = {
+  len: 1.6,
+  o: [[0, 'squash'], [0.1, 'rest'], [0.2, 'squash'], [0.3, 'rest'], [0.4, 'small']],
+  jaw: [[0, 30], [0.1, 2], [0.2, 26], [0.3, 2], [0.5, 36], [1.2, JAW_REST]],
+  hops: [0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48],
+};
+
 // Движения: o — кадры О, jaw — кадры верха Б [секунда, значение], hops — когда подпрыгивает буква.
 export const MOVES = Object.freeze({
   talk: {
@@ -49,9 +57,13 @@ export const MOVES = Object.freeze({
   },
   scream: { len: 2.6, o: [[0, 'shut'], [0.3, 'scream'], [1.7, 'rest']], jaw: [[0, 0], [0.3, 38], [1.6, JAW_REST]], shake: true },
   yawn:   { len: 2.6, o: [[0, 'small'], [0.45, 'yawn'], [1.7, 'rest']], jaw: [[0, 2], [0.3, 34], [1.5, JAW_REST]] },
+  helloScream: { ...HELLO, o: [...HELLO.o, [0.5, 'scream'], [1.2, 'rest']] },
+  helloYawn:   { ...HELLO, o: [...HELLO.o, [0.5, 'yawn'], [1.2, 'rest']] },
 });
 
-/** Порядок заставки: болтает → кричит → болтает → зевает. */
+/** Приветствие при входе: одно короткое движение, каждый раз случайное. */
+export const GREETINGS = Object.freeze(['helloScream', 'helloYawn']);
+/** Долгая загрузка, по кругу: болтает → кричит → болтает → зевает. */
 export const SEQUENCE = Object.freeze(['talk', 'scream', 'talk', 'yawn']);
 /** Пауза между движениями, секунды. */
 export const GAP = 0.15;
@@ -92,9 +104,10 @@ export function createLogo() {
     t += dt;
     if (t >= move.len) { rest(); return true; }
     const target = { ...POSES[keyAt(move.o, t)], jaw: keyAt(move.jaw, t) };
-    // Пружина с лёгким перелётом; четыре подшага — чтобы не разлеталась на редких кадрах.
-    const step = dt / 4;
-    for (let i = 0; i < 4; i++) {
+    // Пружина с лёгким перелётом; шаг не больше 5 мс — чтобы не разлеталась на редких кадрах.
+    const steps = Math.ceil(dt / 0.005);
+    const step = dt / steps;
+    for (let i = 0; i < steps; i++) {
       for (const p of Object.keys(target)) {
         const v = vel[p] || 0;
         vel[p] = v + (540 * (target[p] - cur[p]) - 28 * v) * step;
