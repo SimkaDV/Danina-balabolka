@@ -3,8 +3,9 @@
 // - приложение правда долго грузится — пока не загрузится, движения SEQUENCE по кругу.
 // Нажатие или Esc закрывает заставку. С «Уменьшением движения» лого неподвижно
 // и показывается только на время долгой загрузки.
-// index.html запускает startSplash() раньше app.js, поэтому здесь импортируем только logo.js.
+// index.html запускает startSplash() раньше app.js, поэтому здесь импортируем только logo.js и sounds.js.
 import { createLogo, GLYPHS, LETTERS, VIEW, O_STROKE, RAY_STROKE, GREETINGS, SEQUENCE, GAP } from './logo.js';
+import { playSound } from './sounds.js';
 
 /** Когда приложение последний раз было на экране (мс). В бэкап не входит. */
 export const SEEN_KEY = 'balabolka.seen';
@@ -131,6 +132,7 @@ function show({ greet }) {
   const api = { close, greeting: greet, since: performance.now() };
   current = api;
   if (greet) {
+    playSound('enter'); // до первого касания браузер может не дать звук — тогда молча
     setTimeout(() => {
       api.greeting = false;
       if (isReady()) close();

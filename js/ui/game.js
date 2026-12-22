@@ -8,6 +8,7 @@ import { CHECK, COMMON_HINTS } from '../game/check.js';
 import { getSession, getSessionSettings, clearSession, setResults } from '../game/current.js';
 import { makeResults } from '../game/results.js';
 import { canSpeak, speak, stopSpeech } from '../speech.js';
+import { playSound } from '../sounds.js';
 import { plural } from '../dict.js';
 import { h, icon, confirmDialog, toast } from './dom.js';
 
@@ -57,6 +58,8 @@ export function render({ navigate }) {
     queueMicrotask(() => navigate('/game-setup', { replace: true }));
     return h('div', { class: 'screen__body' });
   }
+
+  playSound('start');
 
   const inputMode = session.mode === MODE.INPUT;
   const root = h('div', { class: ['game', inputMode && 'game--input'] });
@@ -124,7 +127,9 @@ export function render({ navigate }) {
   }
 
   function finish() {
-    setResults(makeResults(session.summary(), { settings: getSessionSettings() }));
+    const results = makeResults(session.summary(), { settings: getSessionSettings() });
+    setResults(results);
+    playSound(results.correct === results.total ? 'clean' : 'end');
     clearSession();
     leaving = true;
     navigate('/results', { replace: true });
@@ -361,6 +366,8 @@ export function render({ navigate }) {
     live.textContent = res.correct ? 'Верно' : `Неверно. Правильный ответ: ${card.answer}`;
     const kind = res.check?.result;
     const hint = kind === CHECK.TYPO || kind === CHECK.ACCENT;
+    if (res.correct) playSound(hint ? 'close' : 'ok');
+    else playSound(res.result === RESULT.DONT_KNOW ? 'skip' : 'bad');
     if (hint) live.textContent = `Засчитано. Правильно: ${res.check.matched || card.answer}`;
     if (res.correct && !hint) {
       timer = setTimeout(next, CORRECT_DELAY);

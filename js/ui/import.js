@@ -10,6 +10,7 @@ import {
   buildImportPrompt, parseText, decodeBytes, isSupportedFile, isJsonFile, previewImport, mergeImport, pluralWords,
 } from '../importer.js';
 import { parseBackup } from '../backup.js';
+import { playSound } from '../sounds.js';
 import { h, icon, toast } from './dom.js';
 import { scrollArea } from './scroll-area.js';
 import { confirmAndApply } from './load-file.js';
@@ -293,6 +294,7 @@ export function render({ navigate }) {
     if (result.added) parts.push(`добавлено ${pluralWords(result.added)}`);
     if (result.updated) parts.push(`обновлено ${result.updated}`);
     const msg = parts.join(', ');
+    playSound('save');
     toast(msg.charAt(0).toUpperCase() + msg.slice(1), { type: 'success' });
     navigate('/dict');
   }

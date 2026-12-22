@@ -4,6 +4,7 @@ import { getState } from '../store.js';
 import { plural, formatDate } from '../dict.js';
 import { applyBackup, listLangNames } from '../backup.js';
 import { THEMES } from '../theme.js';
+import { playSound } from '../sounds.js';
 import { toast, confirmDialog } from './dom.js';
 
 const words3 = (n) => `${n} ${plural(n, ['слово', 'слова', 'слов'])}`;
@@ -23,6 +24,7 @@ export async function confirmAndApply(parsed, fileName, mode = 'merge') {
     });
     if (!ok) return false;
     const r = applyBackup(parsed, 'merge');
+    playSound('save');
     toast(`Добавлено ${r.added}, обновлено ${r.updated}`, { type: 'success' });
     return true;
   }
@@ -46,6 +48,7 @@ export async function confirmAndApply(parsed, fileName, mode = 'merge') {
     if (!ok) return false;
   }
   const r = applyBackup(parsed, mode);
+  playSound('save');
   toast(mode === 'replace'
     ? `Готово: в словаре ${words3(getState().words.length)}`
     : `Добавлено ${r.added}, обновлено ${r.updated}, без изменений ${r.kept}`, { type: 'success', duration: 3500 });

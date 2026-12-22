@@ -8,6 +8,7 @@ import {
   REMINDER_OPTIONS, parseBackup, downloadBackup, downloadText, corruptFileName,
 } from '../backup.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
+import { playSound, soundsOn, setSounds } from '../sounds.js';
 import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
 import { installHint } from './install.js';
 import { confirmAndApply } from './load-file.js';
@@ -84,6 +85,30 @@ function appearanceSection() {
   return h('section', { class: 'settings-group' },
     h('h2', { class: 'settings-group__label', id: 'appearance-label' }, 'Оформление'),
     h('div', { class: 'theme-picker', role: 'radiogroup', 'aria-labelledby': 'appearance-label' }, cards),
+  );
+}
+
+function soundsSection() {
+  const row = h('button', {
+    class: 'switch-row',
+    type: 'button',
+    role: 'switch',
+    'aria-checked': String(soundsOn()),
+    'aria-describedby': 'sounds-note',
+    onClick: () => {
+      const on = !soundsOn();
+      setSounds(on);
+      row.setAttribute('aria-checked', String(on));
+      if (on) playSound('ok');
+    },
+  },
+  h('span', { class: 'switch-row__text' },
+    h('span', { class: 'switch-row__label' }, 'Звуки'),
+    h('span', { class: 'switch-row__note', id: 'sounds-note' }, 'Игра, итоги, переключатели. Озвучка слов работает отдельно')),
+  h('span', { class: 'switch', 'aria-hidden': 'true' }));
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'sounds-label' },
+    h('h2', { class: 'settings-group__label', id: 'sounds-label' }, 'Звук'),
+    row,
   );
 }
 
@@ -201,6 +226,7 @@ function dataSection(redraw) {
       disabled: !st.words.length,
       onClick: () => {
         const name = downloadBackup();
+        playSound('save');
         toast(`Бэкап сохранён: ${name}`, { type: 'success' });
         redraw();
       },
@@ -413,6 +439,7 @@ export function render() {
       loadSection(draw),
       studySection(),
       appearanceSection(),
+      soundsSection(),
       hint,
       resetSection(draw),
     );

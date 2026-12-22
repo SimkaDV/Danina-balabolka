@@ -3,6 +3,7 @@ import { init, getState, requestPersistence, watchOtherTabs } from './store.js';
 import { ensureFontsForWords } from './fonts.js';
 import { THEME_KEY, getTheme, applyTheme } from './theme.js';
 import { appReady } from './splash.js';
+import { watchTouches } from './sounds.js';
 import { h, icon, mount, toast } from './ui/dom.js';
 import { prepareSlide, stopSlide } from './ui/slide.js';
 import { enableSwipe } from './ui/swipe.js';
@@ -221,6 +222,7 @@ function onExternalChange() {
 async function start() {
   await init();
   startTracking();
+  watchTouches();
   watchOtherTabs();
   window.addEventListener('store:external', onExternalChange);
   // Тему выбрали в другой вкладке — применяем и здесь.
