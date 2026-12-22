@@ -10,6 +10,7 @@ import { startGame } from '../game/current.js';
 import { backupReminder, downloadBackup } from '../backup.js';
 import { h, icon, mount, toast } from './dom.js';
 import { installHint } from './install.js';
+import { segmented } from './segmented.js';
 
 export const screenClass = 'screen--home';
 
@@ -128,7 +129,7 @@ export function render({ navigate }) {
 
     // ---------- Язык ----------
     const langs = listLangs(words);
-    const langSwitch = langs.length > 1 ? h('div', { class: 'segmented segmented--lg home-langs', role: 'group', 'aria-label': 'Язык' },
+    const langSwitch = langs.length > 1 ? segmented({ class: 'home-langs', 'aria-label': 'Язык' },
       langs.map(({ code }) => h('button', {
         type: 'button',
         'aria-pressed': String(code === lang),

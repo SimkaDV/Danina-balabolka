@@ -96,17 +96,21 @@
   color: var(--on-tint);
 }
 
-/* Сегментированный переключатель */
+/* Сегментированный переключатель: создаёт js/ui/segmented.js.
+   --seg — номер выбранной кнопки, --seg-n — сколько их */
 .segmented {
+  --seg-gap: 4px;
+  position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
+  gap: var(--seg-gap);
+  padding: var(--seg-gap);
   border-radius: var(--r-input);
   background: var(--soft);
 }
 .segmented button {
+  position: relative; /* над каплей */
   min-height: 40px;
   border: 0;
   border-radius: var(--r-sm);
@@ -114,12 +118,29 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
+  transition: color 240ms ease;
 }
-.segmented button[aria-pressed="true"] {
+.segmented button[aria-pressed="true"] { color: var(--text); }
+.segmented__drop {
+  --seg-w: calc((100% - var(--seg-gap) * (var(--seg-n) + 1)) / var(--seg-n));
+  --seg-x: calc(var(--seg-gap) + (var(--seg-w) + var(--seg-gap)) * var(--seg, 0));
+  position: absolute;
+  top: var(--seg-gap);
+  bottom: var(--seg-gap);
+  left: var(--seg-x);
+  right: calc(100% - var(--seg-x) - var(--seg-w));
+  border-radius: var(--r-sm);
   background: var(--surface);
-  color: var(--text);
   box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transform: scale(.7);
+  transition: left var(--drop-lead), right var(--drop-tail), opacity 200ms ease, transform 320ms cubic-bezier(.3, 1.5, .5, 1);
 }
+.segmented[data-dir="right"] .segmented__drop {
+  transition: right var(--drop-lead), left var(--drop-tail), opacity 200ms ease, transform 320ms cubic-bezier(.3, 1.5, .5, 1);
+}
+.segmented.has-value .segmented__drop { opacity: 1; transform: none; }
+.segmented.is-still .segmented__drop { transition: none; }
 
 /* ---------- Карточки ---------- */
 .card {
@@ -244,8 +265,6 @@
 .tabbar__drop {
   --drop-w: 60px;
   --drop-x: calc(var(--sp-2) + (100% - 2 * var(--sp-2)) * (var(--tab, 0) + .5) / 4 - var(--drop-w) / 2);
-  --lead: 210ms cubic-bezier(.3, .7, .3, 1);
-  --tail: 460ms cubic-bezier(.5, 0, .25, 1.25) 40ms;
   position: absolute;
   top: 7px;
   left: var(--drop-x);
@@ -253,9 +272,9 @@
   height: 32px;
   border-radius: var(--r-pill);
   background: var(--accent);
-  transition: left var(--lead), right var(--tail);
+  transition: left var(--drop-lead), right var(--drop-tail);
 }
-.tabbar[data-dir="right"] .tabbar__drop { transition: right var(--lead), left var(--tail); }
+.tabbar[data-dir="right"] .tabbar__drop { transition: right var(--drop-lead), left var(--drop-tail); }
 
 /* ---------- Заглушка ---------- */
 .empty {
@@ -414,14 +433,19 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 22px;
+  right: 23px;
   height: 22px;
   border-radius: var(--r-pill);
   background: var(--text-muted);
-  transition: transform var(--dur), background var(--dur);
+  transition: left var(--drop-lead), right var(--drop-tail), background var(--dur);
 }
 [aria-checked="true"] > .switch { background: var(--accent); box-shadow: none; }
-[aria-checked="true"] > .switch::after { transform: translateX(20px); background: var(--on-accent); }
+[aria-checked="true"] > .switch::after {
+  left: 23px;
+  right: 3px;
+  background: var(--on-accent);
+  transition: right var(--drop-lead), left var(--drop-tail), background var(--dur);
+}
 
 /* ---------- Шторка снизу ---------- */
 .sheet { max-height: min(80dvh, 640px); padding-bottom: var(--sp-4); }

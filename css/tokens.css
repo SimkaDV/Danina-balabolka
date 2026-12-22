@@ -47,4 +47,7 @@
   --shadow-pop: 0 12px 40px color-mix(in srgb, var(--text) 16%, transparent);
   --shadow-sm: 0 1px 3px color-mix(in srgb, var(--text) 10%, transparent);
   --dur: 160ms;
+  /* Подсветка-«капля»: передний край едет быстро, задний догоняет с пружинкой */
+  --drop-lead: 210ms cubic-bezier(.3, .7, .3, 1);
+  --drop-tail: 460ms cubic-bezier(.5, 0, .25, 1.25) 40ms;
 }

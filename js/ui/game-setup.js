@@ -9,6 +9,7 @@ import {
 } from '../game/session.js';
 import { startGame } from '../game/current.js';
 import { h, icon } from './dom.js';
+import { segmented } from './segmented.js';
 import { backHead } from './stub.js';
 
 export const screenClass = 'screen--setup';
@@ -110,7 +111,7 @@ export function render({ navigate }) {
     const inGame = sel.picked.length;
     const limited = sel.available < matched;
 
-    const mode = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Режим' },
+    const mode = segmented({ 'aria-label': 'Режим' },
       MODES.map(([id, label, title]) => pressBtn('', `mode-${id}`, s.mode === id, label,
         () => set({ mode: id }, `mode-${id}`), { title })),
     );
@@ -118,7 +119,7 @@ export function render({ navigate }) {
     // Писать на этом языке нельзя (langs.js → input: false): в режиме «ввод» только ИН → РУ.
     const locked = typeLocked(s);
     const dirNow = effectiveDirection(s);
-    const directionSeg = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Направление' },
+    const directionSeg = segmented({ 'aria-label': 'Направление' },
       directions(s.lang).map(([id, label, title]) => pressBtn('', `dir-${id}`, dirNow === id, label,
         () => set({ direction: id }, `dir-${id}`),
         { title, disabled: locked && id !== DIRECTION.TO_RU, 'aria-describedby': locked ? 'setup-dir-note' : null })),
@@ -170,7 +171,7 @@ export function render({ navigate }) {
       }, allSelected ? 'Снять все' : 'Выбрать все'),
     ) : null;
 
-    const countSeg = h('div', { class: 'segmented segmented--lg', role: 'group', 'aria-label': 'Сколько слов' },
+    const countSeg = segmented({ 'aria-label': 'Сколько слов' },
       COUNTS.map(([id, label]) => pressBtn('', `count-${id}`, s.count === id, label,
         () => set({ count: id }, id === 'custom' ? 'custom-input' : `count-${id}`))),
     );

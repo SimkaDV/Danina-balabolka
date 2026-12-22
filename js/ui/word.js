@@ -146,7 +146,13 @@ export function render({ params, navigate }) {
     if (!ok) return;
     toast(hard ? 'Отмечено как трудное' : 'Метка «трудное» снята');
     draw();
-    root.querySelector('.switch-row')?.focus();
+    const sw = root.querySelector('.switch-row');
+    if (!sw) return;
+    // Карточка нарисована заново: начать с прежнего положения, чтобы переключатель переехал
+    sw.setAttribute('aria-checked', String(!hard));
+    void sw.offsetWidth;
+    sw.setAttribute('aria-checked', String(hard));
+    sw.focus();
   }
 
   async function remove() {
