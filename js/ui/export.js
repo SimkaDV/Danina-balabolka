@@ -7,6 +7,7 @@ import { listLangs, listCategories, plural, sortWords, SORT } from '../dict.js';
 import { downloadText } from '../backup.js';
 import { pickShareWords, buildShare } from '../share.js';
 import { h, icon, toast } from './dom.js';
+import { copyText, sendJsonFile } from './send.js';
 
 export const screenClass = 'screen--export';
 
@@ -39,20 +40,15 @@ function syncView(words) {
   view.categories = view.categories.filter((c) => cats.has(c));
 }
 
-/** Скопировать текст: Clipboard API, а без него — через скрытое поле. */
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = h('textarea', { class: 'visually-hidden', readonly: true }, text);
-    document.body.append(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { ok = false; }
-    ta.remove();
-    return ok;
-  }
+/** Вход в отчёт тестера (js/ui/report.js). */
+function serviceLink() {
+  return h('a', { class: 'service-link', href: '#/report' },
+    h('span', { class: 'service-link__icon' }, icon('wrench', 22, 2)),
+    h('span', { class: 'service-link__body' },
+      h('span', { class: 'service-link__title' }, 'Сервисная выгрузка'),
+      h('span', { class: 'service-link__note' }, 'Отчёт для разработчика')),
+    h('span', { class: 'service-link__arrow' }, icon('back', 20, 2.2)),
+  );
 }
 
 export function render() {
@@ -61,6 +57,7 @@ export function render() {
   if (!words.length) {
     return h('div', { class: 'screen__body' },
       h('div', { class: 'page-head' }, h('h1', null, 'Выгрузка')),
+      serviceLink(),
       h('div', { class: 'empty' },
         h('div', { class: 'empty__icon' }, icon('share', 28)),
         h('div', { class: 'empty__title' }, 'Пока нечем делиться'),
@@ -189,6 +186,7 @@ export function render() {
 
     root.replaceChildren(
       h('div', { class: 'page-head' }, h('h1', null, 'Выгрузка')),
+      serviceLink(),
       h('p', { class: 'share__intro' }, 'Выбери слова — Балаболка соберёт файл, который можно сразу отправить в Telegram, ВКонтакте или куда угодно.'),
       h('div', { class: 'setup__groups' }, langGroup, catGroup, wordsGroup, msgGroup),
       h('button', { class: 'btn btn--outline btn--block', type: 'button', disabled: !share.count, onClick: doDownload },
@@ -209,37 +207,9 @@ export function render() {
 
   const currentText = (share) => (view.message ?? share.message);
 
-  /**
-   * Меню «Поделиться» системы. Android пускает в него не любые файлы: если .json нельзя —
-   * пробуем тот же файл как .txt (Настройки принимают и его). Совсем нельзя — скачиваем
-   * файл и копируем приписку. Перед navigator.share нет await: иначе браузер посчитает,
-   * что нажатия не было.
-   */
   function doShare() {
     const share = buildShare(getState().words, opts());
-    if (!share.count) return;
-    const text = currentText(share);
-    const candidates = [
-      new File([share.json], share.name, { type: 'application/json' }),
-      new File([share.json], share.name.replace(/\.json$/, '.txt'), { type: 'text/plain' }),
-    ];
-    const data = candidates.map((f) => ({ files: [f], text })).find((d) => navigator.canShare?.(d));
-    if (!data) {
-      fallback(share, text);
-      return;
-    }
-    navigator.share(data).catch((err) => {
-      if (err?.name === 'AbortError') return; // закрыли меню — ничего не делаем
-      fallback(share, text);
-    });
-  }
-
-  async function fallback(share, text) {
-    downloadText(share.json, share.name, 'application/json');
-    const copied = await copyText(text);
-    toast(copied
-      ? 'Файл скачан, приписка скопирована — отправь их в мессенджер'
-      : 'Файл скачан — отправь его в мессенджер', { duration: 4000 });
+    if (share.count) sendJsonFile({ json: share.json, name: share.name, text: currentText(share) });
   }
 
   function doDownload() {

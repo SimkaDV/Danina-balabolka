@@ -1,7 +1,8 @@
 // Импорт слов: мастер из 3 шагов на одном экране.
 // 1) язык и промпт под него → 2) вставить ответ или загрузить .txt/.csv → 3) общая категория.
 // Язык выбирается в начале: от него зависит промпт (транскрипция, пример строки).
-import { getState, update } from '../store.js';
+import { getState, update, updateUsage } from '../store.js';
+import { addImport, VIA } from '../usage.js';
 import { LANGS } from '../model.js';
 import { getLang, langName, detectScript, transcriptionLabel } from '../langs.js';
 import {
@@ -11,6 +12,13 @@ import { h, icon, toast } from './dom.js';
 import { backHead } from './stub.js';
 
 export const screenClass = 'screen--import';
+
+/** Ушли с экрана: если вставленный текст так и не добавили — отметить это для отчёта. */
+let onLeave = null;
+export function destroy() {
+  onLeave?.();
+  onLeave = null;
+}
 
 /** Скопировать текст; запасной вариант — через скрытую textarea. */
 async function copyText(text) {
@@ -243,6 +251,19 @@ export function render({ navigate }) {
     }
   }
 
+  /** Для сервисной выгрузки: язык и числа, без слов. */
+  function track({ added = 0, updated = 0 } = {}) {
+    updateUsage((u) => addImport(u, {
+      lang: st.lang,
+      via: st.fileName ? VIA.FILE : VIA.PASTE,
+      recognized: st.parsed.items.length,
+      skipped: st.parsed.skipped,
+      added,
+      updated,
+    }));
+  }
+  onLeave = () => { if (st.text.trim()) track(); };
+
   function doImport() {
     const { items } = st.parsed;
     if (!items.length) return;
@@ -253,6 +274,8 @@ export function render({ navigate }) {
       s.settings.lastImportLang = st.lang;
     });
     if (!ok) return; // toast об ошибке покажет app.js по событию store:error
+    track(result);
+    onLeave = null;
     const parts = [];
     if (result.added) parts.push(`добавлено ${pluralWords(result.added)}`);
     if (result.updated) parts.push(`обновлено ${result.updated}`);

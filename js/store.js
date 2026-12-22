@@ -6,6 +6,7 @@
 import { normalizeWord, newId } from './model.js';
 import { mergeTombstones } from './dict.js';
 import { encodeJournal, decodeJournal, normalizeEntry } from './journal.js';
+import { normalizeUsage } from './usage.js';
 
 const STORAGE_KEY = 'balabolka:v1';
 const CORRUPT_KEY = 'balabolka:corrupt';
@@ -14,6 +15,8 @@ const LEGACY_CORRUPT_KEY = 'zubrilka:corrupt';
 /** Журнал ответов — отдельно от слов (только дописывается; первым переедет в IndexedDB). */
 export const JOURNAL_KEY = 'balabolka:journal';
 const JOURNAL_CORRUPT_KEY = 'balabolka:journal-corrupt';
+/** Как пользуются приложением (usage.js) — для сервисной выгрузки. */
+export const USAGE_KEY = 'balabolka:usage';
 /** Ключ до переименования «Зубрилка» → «Балаболка»: данные оттуда переносятся при первом запуске. */
 const LEGACY_STORAGE_KEY = 'zubrilka:v1';
 
@@ -275,7 +278,8 @@ export async function requestPersistence() {
 
 /** Оценка занятого места (для экрана настроек). */
 export async function storageEstimate() {
-  const bytes = new Blob([(localStorage.getItem(STORAGE_KEY) || '') + (localStorage.getItem(JOURNAL_KEY) || '')]).size;
+  const bytes = new Blob([(localStorage.getItem(STORAGE_KEY) || '') + (localStorage.getItem(JOURNAL_KEY) || '')
+    + (localStorage.getItem(USAGE_KEY) || '')]).size;
   let quota = null;
   let persisted = null;
   try {
@@ -340,4 +344,29 @@ export function appendJournal(entry) {
 /** Заменить журнал целиком (загрузка бэкапа). */
 export function replaceJournal(entries) {
   return writeJournal((entries || []).map(normalizeEntry).filter(Boolean));
+}
+
+// ---------- Как пользуются приложением (формат — usage.js) ----------
+
+/** Данные для сервисной выгрузки. Каждый раз из localStorage: их пишут и другие вкладки. */
+export function getUsage() {
+  try {
+    return normalizeUsage(JSON.parse(localStorage.getItem(USAGE_KEY)));
+  } catch {
+    return normalizeUsage(null); // не читается — не страшно, начинаем заново
+  }
+}
+
+/**
+ * Изменить: updateUsage((u) => addOpen(u, words)). Это служебные данные, поэтому при сбое
+ * молчим: учиться они мешать не должны.
+ */
+export function updateUsage(fn) {
+  try {
+    localStorage.setItem(USAGE_KEY, JSON.stringify(fn(getUsage())));
+    return true;
+  } catch (err) {
+    console.warn('[store] не удалось записать статистику', err);
+    return false;
+  }
 }

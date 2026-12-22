@@ -2,7 +2,8 @@
 // Сессия живёт в памяти (перезагрузка страницы возвращает на настройку игры);
 // итоги дублируются в sessionStorage, чтобы экран итогов пережил перезагрузку
 // и переход в карточку слова.
-import { getState, update, appendJournal } from '../store.js';
+import { getState, update, appendJournal, updateUsage } from '../store.js';
+import { addGame } from '../usage.js';
 import { createSession } from './session.js';
 import { isValidResults } from './results.js';
 
@@ -34,10 +35,13 @@ export function startGame({ words, mode, direction, settings = null }) {
     onAnswer: (entry) => appendJournal(entry),
   });
   setSession(s, settings);
+  updateUsage((u) => addGame(u, 'started'));
   return s;
 }
 
+/** Игра пройдена до конца: запомнить итоги. */
 export function setResults(r) {
+  updateUsage((u) => addGame(u, 'finished'));
   results = r;
   try { sessionStorage.setItem(RESULTS_KEY, JSON.stringify(r)); } catch { /* нет места */ }
 }
