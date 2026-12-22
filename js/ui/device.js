@@ -3,6 +3,7 @@ import { parseUserAgent } from '../report.js';
 import { storageEstimate } from '../store.js';
 import { voiceStatus } from '../speech.js';
 import { getTheme } from '../theme.js';
+import { APP_VERSION } from '../version.js';
 import { isStandalone } from './install.js';
 
 /** Когда выложена версия, которая сейчас открыта: дата index.html от сервера. Не знаем — null. */
@@ -40,6 +41,7 @@ export async function deviceInfo(langs) {
     voices: Object.fromEntries(langs.map((l) => [l, voiceStatus(l)])),
     storageBytes: storage.bytes,
     storagePersisted: storage.persisted,
+    version: APP_VERSION,
     build: appBuild(),
   };
 }

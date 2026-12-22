@@ -2,13 +2,14 @@
 import { langName } from '../langs.js';
 import { getState, update, storageEstimate, getCorrupt, clearCorrupt } from '../store.js';
 import { resetProgress } from '../srs.js';
-import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay } from '../dict.js';
+import { listLangs, listCategories, splitForRemoval, removeWords, plural, relativeDay, formatDate } from '../dict.js';
 import { decodeBytes } from '../importer.js';
 import {
   REMINDER_OPTIONS, parseBackup, downloadBackup, downloadText, corruptFileName,
 } from '../backup.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
 import { playSound, soundsOn, setSounds } from '../sounds.js';
+import { APP_VERSION, CHANGELOG } from '../version.js';
 import { h, icon, mount, toast, confirmDialog, openSheet } from './dom.js';
 import { installHint } from './install.js';
 import { confirmAndApply } from './load-file.js';
@@ -427,6 +428,35 @@ function openDeleteSheet(redraw) {
   draw();
 }
 
+// ---------- О приложении ----------
+function openChangelog() {
+  openSheet({
+    title: 'История версий',
+    body: h('div', { class: 'changelog' }, CHANGELOG.map((r) => h('section', { class: 'changelog__item' },
+      h('div', { class: 'changelog__head' },
+        h('h3', { class: 'changelog__version' }, r.version),
+        // Полдень – чтобы дата не съехала на день в другом часовом поясе
+        h('span', { class: 'changelog__date' }, formatDate(`${r.date}T12:00:00`)),
+      ),
+      h('p', { class: 'changelog__title' }, r.title),
+      h('ul', { class: 'changelog__list' }, r.changes.map((c) => h('li', null, c))),
+    ))),
+  });
+}
+
+function aboutSection() {
+  return h('section', { class: 'settings-group', 'aria-labelledby': 'about-label' },
+    h('h2', { class: 'settings-group__label', id: 'about-label' }, 'О приложении'),
+    h('div', { class: 'set-list' },
+      infoRow('Версия', APP_VERSION),
+      h('button', { class: 'set-row set-row--link', type: 'button', onClick: openChangelog },
+        h('span', { class: 'set-row__label' }, 'История версий'),
+        h('span', { class: 'set-row__go', 'aria-hidden': 'true' }, icon('back', 18, 2.2)),
+      ),
+    ),
+  );
+}
+
 export function render() {
   const root = h('div', { class: 'screen__body settings' });
   function draw() {
@@ -442,6 +472,7 @@ export function render() {
       soundsSection(),
       hint,
       resetSection(draw),
+      aboutSection(),
     );
     window.scrollTo(0, y);
   }
