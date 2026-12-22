@@ -189,9 +189,17 @@ export function decodeBytes(bytes) {
   }
 }
 
-/** Принимаем только .txt и .csv. */
+/**
+ * Файл выгрузки Балаболки (бэкап или список для обмена), а не строки «слово ; перевод».
+ * Смотрим и на содержимое: с Android список приходит как .txt.
+ */
+export function isJsonFile(name, text) {
+  return /\.json$/i.test(String(name ?? '')) || /^\uFEFF?\s*\{/.test(String(text ?? ''));
+}
+
+/** Принимаем .txt, .csv и .json. */
 export function isSupportedFile(name) {
-  return /\.(txt|csv)$/i.test(String(name ?? ''));
+  return /\.(txt|csv|json)$/i.test(String(name ?? ''));
 }
 
 /**
