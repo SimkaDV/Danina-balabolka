@@ -77,6 +77,7 @@ const APP_FILES = [
   'js/ui/settings.js',
   'js/ui/slide.js',
   'js/ui/stub.js',
+  'js/ui/swipe.js',
   'js/ui/track.js',
   'js/ui/word.js',
 ];
